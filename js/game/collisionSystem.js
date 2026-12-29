@@ -121,10 +121,13 @@ export class CollisionSystem {
     const bobY = pivotY + Math.sin(armTheta) * armLength;
     const bobRadius = 7;
 
-    // 3. Containment ring boundary check (outer plasma rail)
-    const distFromCenter = Math.hypot(bobX - cx, bobY - cy);
+    // 3. Containment ring boundary check (outer plasma rail, squared distance avoids sqrt)
     const outerRingRadius = arenaRadius * 1.24;
-    if (distFromCenter + bobRadius >= outerRingRadius && this.ringCooldown <= 0) {
+    const dxCenter = bobX - cx;
+    const dyCenter = bobY - cy;
+    const maxAllowed = outerRingRadius - bobRadius;
+    const distSqCenter = dxCenter * dxCenter + dyCenter * dyCenter;
+    if (distSqCenter >= maxAllowed * maxAllowed && this.ringCooldown <= 0) {
       this.ringCooldown = 0.75;
       this.ringWarningFlash = 1;
       this.totalCollisions += 1;
@@ -132,15 +135,17 @@ export class CollisionSystem {
       this.events.emit('collision:ring', {
         x: bobX,
         y: bobY,
-        distance: distFromCenter,
+        distance: Math.sqrt(distSqCenter),
         radius: outerRingRadius,
       });
     }
 
-    // 4. Environmental obstacle collisions (circle-circle)
+    // 4. Environmental obstacle collisions (squared circle-circle distance)
     for (const obs of this.obstacles) {
-      const dist = Math.hypot(bobX - obs.x, bobY - obs.y);
-      if (dist <= bobRadius + obs.radius && this.obstacleCooldown <= 0) {
+      const dx = bobX - obs.x;
+      const dy = bobY - obs.y;
+      const hitRadius = bobRadius + obs.radius;
+      if (dx * dx + dy * dy <= hitRadius * hitRadius && this.obstacleCooldown <= 0) {
         this.obstacleCooldown = 0.6;
         obs.hitFlash = 1;
         this.totalCollisions += 1;
@@ -154,14 +159,17 @@ export class CollisionSystem {
       }
     }
 
-    // 5. Platform AABB vs pendulum bob / weight check
+    // 5. Platform AABB vs pendulum bob check (squared distance)
     if (platformSystem && this.platformCooldown <= 0) {
+      const bobRadiusSq = bobRadius * bobRadius;
       for (const plat of platformSystem.platforms) {
         const b = plat.bounds;
         if (b.w <= 0 || b.h <= 0) continue;
         const nearestX = Math.max(b.x, Math.min(bobX, b.x + b.w));
         const nearestY = Math.max(b.y, Math.min(bobY, b.y + b.h));
-        if (Math.hypot(bobX - nearestX, bobY - nearestY) <= bobRadius) {
+        const dx = bobX - nearestX;
+        const dy = bobY - nearestY;
+        if (dx * dx + dy * dy <= bobRadiusSq) {
           this.platformCooldown = 0.5;
           this.totalCollisions += 1;
           this.lastEventLabel = plat.label;

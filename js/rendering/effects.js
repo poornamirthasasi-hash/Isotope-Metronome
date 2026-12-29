@@ -21,6 +21,9 @@ export class EffectsManager {
    * @param {number} [options.lineWidth=2]
    */
   spawnRing({ x, y, startRadius, maxRadius, duration, color, lineWidth = 2 }) {
+    if (this.rings.length >= 24) {
+      this.rings.shift();
+    }
     this.rings.push({
       x,
       y,
