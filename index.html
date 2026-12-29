@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="G1367: Isotope Metronome — a precision rhythm and timing foundation built with HTML5, CSS3, and JavaScript." />
+  <meta name="theme-color" content="#0a0e14" />
+  <title>G1367: Isotope Metronome</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top HUD Bar -->
+    <header class="hud-bar" aria-label="Game status bar">
+      <div class="hud-brand">
+        <span class="badge-code">G1367</span>
+        <span class="brand-title">Isotope Metronome</span>
+      </div>
+
+      <div class="hud-metrics" aria-live="polite">
+        <div class="metric-item">
+          <span class="metric-label">Level</span>
+          <span id="hud-level" class="metric-value">01</span>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label">Tempo</span>
+          <span id="hud-bpm" class="metric-value">100 BPM</span>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label">Score</span>
+          <span id="hud-score" class="metric-value">0000</span>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label">Beat</span>
+          <span id="hud-beat" class="metric-value">1 / 4</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle audio" aria-pressed="false" title="Mute / Unmute (M)">
+          <span id="mute-label">SFX On</span>
+        </button>
+        <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause game" title="Pause (Esc / P)" disabled>
+          <span>Pause</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Canvas Stage -->
+    <main class="game-stage" aria-label="Game canvas area">
+      <canvas id="game-canvas" width="1280" height="720" aria-label="G1367 Isotope Metronome viewport">
+        Your browser does not support HTML5 Canvas.
+      </canvas>
+
+      <!-- Title Overlay -->
+      <section id="overlay-title" class="overlay is-visible" role="dialog" aria-labelledby="title-heading">
+        <div class="overlay-card">
+          <p class="eyebrow">G1367 // Precision Timing Module</p>
+          <h1 id="title-heading" class="overlay-title">Isotope Metronome</h1>
+          <p class="overlay-subtitle">
+            Clean HTML5, CSS3, and modular ES6 JavaScript foundation ready for gameplay mechanics, levels, and custom audio-visual rendering.
+          </p>
+
+          <div class="level-picker" aria-label="Select starting level">
+            <label for="level-select" class="metric-label">Starting Level</label>
+            <select id="level-select" class="select-input"></select>
+          </div>
+
+          <div class="overlay-actions">
+            <button id="btn-start" class="btn btn-primary" type="button">Launch Session</button>
+          </div>
+
+          <p class="control-hints">
+            <span><kbd>Space</kbd> / <kbd>Click</kbd> Pulse</span>
+            <span><kbd>Esc</kbd> Pause</span>
+            <span><kbd>M</kbd> Audio</span>
+            <span><kbd>D</kbd> Debug</span>
+          </p>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="overlay-pause" class="overlay" role="dialog" aria-modal="true" aria-labelledby="pause-heading" hidden>
+        <div class="overlay-card overlay-card-compact">
+          <p class="eyebrow">Session Suspended</p>
+          <h2 id="pause-heading" class="overlay-title">Paused</h2>
+          <div class="overlay-actions overlay-actions-stack">
+            <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
+            <button id="btn-restart" class="btn btn-secondary" type="button">Restart Level</button>
+            <button id="btn-menu" class="btn btn-ghost" type="button">Return to Title</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Complete / Summary Overlay -->
+      <section id="overlay-complete" class="overlay" role="dialog" aria-modal="true" aria-labelledby="complete-heading" hidden>
+        <div class="overlay-card overlay-card-compact">
+          <p class="eyebrow">Cycle Stabilized</p>
+          <h2 id="complete-heading" class="overlay-title">Level Complete</h2>
+          <p id="complete-summary" class="overlay-subtitle">Ready for the next isotope phase.</p>
+          <div class="overlay-actions overlay-actions-stack">
+            <button id="btn-next-level" class="btn btn-primary" type="button">Next Level</button>
+            <button id="btn-replay" class="btn btn-secondary" type="button">Replay</button>
+            <button id="btn-complete-menu" class="btn btn-ghost" type="button">Return to Title</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer Status Strip -->
+    <footer class="status-footer">
+      <span id="status-message">Ready — press Launch Session or Space to begin.</span>
+      <span id="status-state" class="status-pill">TITLE</span>
+    </footer>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
