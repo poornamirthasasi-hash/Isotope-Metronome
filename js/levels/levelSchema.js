@@ -13,6 +13,12 @@
  * @property {number} targetBeats - Number of beats to complete the cycle (>= 1).
  * @property {string} accentColor - Hex/CSS color used for isotope accents.
  * @property {number} orbitCount - Visual orbital rings rendered for this isotope phase.
+ * @property {number} [halfLife] - Isotope half-life duration in seconds (> 0).
+ * @property {number} [driftAmount] - Maximum fractional period drift as isotope decays (0..0.85).
+ * @property {number} [minBpm] - Minimum adjustable rail tempo for this level.
+ * @property {number} [maxBpm] - Maximum adjustable rail tempo for this level.
+ * @property {number} [targetCadenceBpm] - Matching target platform cadence BPM (defaults to bpm).
+ * @property {'SINGLE' | 'ALTERNATING' | 'HARMONIC'} [platformMode] - Cadence coupling mode.
  */
 
 /**

@@ -48,11 +48,16 @@ export function createInitialState() {
     maxStability: STABILITY.MAX,
     gameOverReason: '',
 
-    // --- Interactive Metronome Mechanism ---
+    // --- Interactive Metronome & Half-Life Cadence ---
     weightPosition: 0.36,
     weightBpm: TIMING.DEFAULT_BPM,
     resonanceLocked: true,
     pendulumAngle: 0,
+    isotopeRemaining: 1,
+    oscillationPeriod: 60 / TIMING.DEFAULT_BPM,
+    platformCadenceBpm: TIMING.DEFAULT_BPM,
+    platformSyncScore: 100,
+    platformMatchQuality: 'LOCKED',
 
     // --- Session Progress ---
     /** @type {Record<string, number>} Best score keyed by levelId */

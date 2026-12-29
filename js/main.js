@@ -3,7 +3,7 @@
  * Bootstraps core logic, StateManager FSM, levels, audio, input, rendering, and HUD.
  */
 
-import { GAME_STATES, STABILITY, TIMING } from './game/config.js';
+import { GAME_STATES, HALF_LIFE, STABILITY, TIMING } from './game/config.js';
 import { EventBus } from './game/events.js';
 import { createInitialState, applyLevelToState, resetSessionMetrics } from './game/state.js';
 import { StateManager } from './game/stateManager.js';
@@ -11,6 +11,7 @@ import { AudioEngine } from './game/audio.js';
 import { InputHandler } from './game/input.js';
 import { GameEngine } from './game/engine.js';
 import { MetronomeMechanism } from './game/metronome.js';
+import { HalfLifeSystem } from './game/halfLifeSystem.js';
 import { LevelManager } from './levels/levelManager.js';
 import { CanvasManager } from './rendering/canvasManager.js';
 import { EffectsManager } from './rendering/effects.js';
@@ -28,6 +29,7 @@ function bootstrap() {
   const levelManager = new LevelManager();
   const audio = new AudioEngine();
   const metronome = new MetronomeMechanism(events);
+  const halfLifeSystem = new HalfLifeSystem(events);
   const canvasManager = new CanvasManager(canvas);
   const effects = new EffectsManager();
   const renderer = new Renderer(canvasManager, effects);
@@ -74,14 +76,44 @@ function bootstrap() {
     const level = levelManager.loadByIndex(index);
     state.levelIndex = levelManager.currentIndex;
     applyLevelToState(state, level);
+    halfLifeSystem.configureForLevel(level);
     metronome.reset();
-    metronome.setLevelTarget(level.bpm, { snapWeight: true });
-    state.weightPosition = metronome.position;
-    state.weightBpm = metronome.getEffectiveBpm();
-    state.resonanceLocked = metronome.isLocked;
+    metronome.setLevelTarget(halfLifeSystem.targetCadenceBpm, { snapWeight: true });
+    syncMetronomeState();
     effects.clear();
     hud.sync(state);
     return level;
+  }
+
+  function syncMetronomeState() {
+    const cadence = halfLifeSystem.lastCadence;
+    const primarySnap = cadence?.items?.[0];
+    if (primarySnap) {
+      metronome.syncFromHalfLife({
+        effectiveBpm: primarySnap.effectiveBpm,
+        targetBpm: primarySnap.targetBpm,
+        requiredWeightPosition: primarySnap.requiredWeightPosition,
+      });
+      state.isotopeRemaining = primarySnap.remainingFraction;
+      state.oscillationPeriod = primarySnap.periodSeconds;
+    }
+    state.weightPosition = metronome.position;
+    state.weightBpm = metronome.getEffectiveBpm();
+    state.resonanceLocked = metronome.isLocked;
+    state.pendulumAngle = metronome.pendulumAngle;
+    state.platformCadenceBpm = cadence.cadenceBpm;
+    state.platformSyncScore = cadence.syncScore;
+    state.platformMatchQuality = cadence.matchQuality;
+  }
+
+  function adjustTempo(deltaBpm) {
+    if (state.mode !== GAME_STATES.PLAYING && state.mode !== GAME_STATES.PAUSED) return;
+    const nextBpm = halfLifeSystem.adjustTargetTempo(deltaBpm);
+    state.bpm = nextBpm;
+    state.beatDuration = 60 / nextBpm;
+    syncMetronomeState();
+    hud.sync(state);
+    hud.setStatus(`Target platform cadence adjusted to ${nextBpm} BPM.`);
   }
 
   function refreshLevelCards() {
@@ -218,6 +250,7 @@ function bootstrap() {
       state.perfectHits += 1;
       state.combo += 1;
       state.stability = Math.min(state.maxStability, state.stability + STABILITY.PERFECT_RESTORE);
+      halfLifeSystem.rechargePrimary(HALF_LIFE.PERFECT_RECHARGE_SECONDS);
     } else if (distanceToBeat <= TIMING.GOOD_WINDOW_RATIO) {
       judgement = 'GOOD';
       points = 50;
@@ -343,6 +376,10 @@ function bootstrap() {
 
   events.on('input:mute', toggleMute);
 
+  events.on('input:tempo', ({ direction }) => {
+    adjustTempo(direction * HALF_LIFE.TEMPO_STEP_BPM);
+  });
+
   events.on('input:restart', () => {
     if (
       stateManager.current === GAME_STATES.PLAYING ||
@@ -392,6 +429,12 @@ function bootstrap() {
   );
   document.getElementById('btn-pause')?.addEventListener('click', () =>
     stateManager.togglePause(),
+  );
+  document.getElementById('btn-tempo-down')?.addEventListener('click', () =>
+    adjustTempo(-HALF_LIFE.TEMPO_STEP_BPM),
+  );
+  document.getElementById('btn-tempo-up')?.addEventListener('click', () =>
+    adjustTempo(HALF_LIFE.TEMPO_STEP_BPM),
   );
   document.getElementById('btn-mute')?.addEventListener('click', toggleMute);
   document.getElementById('btn-resume')?.addEventListener('click', () =>
@@ -449,16 +492,21 @@ function bootstrap() {
           isPlaying,
           beatPhase,
         });
-        currentState.weightPosition = metronome.position;
-        currentState.weightBpm = metronome.getEffectiveBpm();
-        currentState.resonanceLocked = metronome.isLocked;
-        currentState.pendulumAngle = metronome.pendulumAngle;
+        halfLifeSystem.setPrimaryWeightPosition(metronome.position);
+        halfLifeSystem.update(dt, { isPlaying });
+        syncMetronomeState();
 
         renderer.update(dt, currentState, beatPhase);
       }
     },
     onRender: (currentState, beatPhase) => {
-      renderer.render(currentState, levelManager.getCurrentLevel(), beatPhase, metronome);
+      renderer.render(
+        currentState,
+        levelManager.getCurrentLevel(),
+        beatPhase,
+        metronome,
+        halfLifeSystem,
+      );
     },
   });
 

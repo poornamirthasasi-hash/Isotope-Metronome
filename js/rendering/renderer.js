@@ -7,6 +7,7 @@
 import { GAME_STATES, PALETTE } from '../game/config.js';
 import { CyclotronEnvironment } from './environment.js';
 import { MetronomeRenderer } from './metronomeRenderer.js';
+import { CadenceRenderer } from './cadenceRenderer.js';
 
 export class Renderer {
   /**
@@ -14,17 +15,20 @@ export class Renderer {
    * @param {import('./effects.js').EffectsManager} effects
    * @param {CyclotronEnvironment} [environment]
    * @param {MetronomeRenderer} [metronomeRenderer]
+   * @param {CadenceRenderer} [cadenceRenderer]
    */
   constructor(
     canvasManager,
     effects,
     environment = new CyclotronEnvironment(),
     metronomeRenderer = new MetronomeRenderer(),
+    cadenceRenderer = new CadenceRenderer(),
   ) {
     this.canvasManager = canvasManager;
     this.effects = effects;
     this.environment = environment;
     this.metronomeRenderer = metronomeRenderer;
+    this.cadenceRenderer = cadenceRenderer;
   }
 
   /**
@@ -45,8 +49,9 @@ export class Renderer {
    * @param {import('../levels/levelSchema.js').LevelDefinition} level
    * @param {number} beatPhase Normalized [0, 1) position within the current beat
    * @param {import('../game/metronome.js').MetronomeMechanism} [metronome]
+   * @param {import('../game/halfLifeSystem.js').HalfLifeSystem} [halfLifeSystem]
    */
-  render(state, level, beatPhase, metronome = null) {
+  render(state, level, beatPhase, metronome = null, halfLifeSystem = null) {
     const metrics = this.canvasManager.getMetrics();
     const { ctx } = this.canvasManager;
     const { cx, cy, arenaRadius } = metrics;
@@ -66,22 +71,30 @@ export class Renderer {
       isPlaying: state.mode === GAME_STATES.PLAYING,
     });
 
-    // 2. Session progress arc riding cleanly inside the outer containment track
+    // 2. Flanking resonance platforms driven by the calculated platform cadence
+    if (
+      halfLifeSystem &&
+      (state.mode === GAME_STATES.PLAYING || state.mode === GAME_STATES.PAUSED)
+    ) {
+      this.cadenceRenderer.renderPlatforms(ctx, metrics, halfLifeSystem, accent);
+    }
+
+    // 3. Session progress arc riding cleanly inside the outer containment track
     this._drawProgressRing(ctx, cx, cy, arenaRadius * 1.02, state, accent);
 
-    // 3. Swinging cyclotron pendulum arm synced to the sliding weight's BPM
+    // 4. Swinging cyclotron pendulum arm synced to the sliding weight's BPM
     if (metronome) {
       metronome.updateLayout(metrics);
       this.metronomeRenderer.renderPendulum(ctx, metrics, metronome, accent);
     }
 
-    // 4. Calibrated metronome dial, beam sweep, and glowing isotope nucleus
+    // 5. Calibrated metronome dial, beam sweep, and glowing isotope nucleus
     this._drawMetronomeCore(ctx, cx, cy, arenaRadius * 0.72, beatPhase, state, level, accent);
 
-    // 5. Expanding beat / player pulse shockwave rings
+    // 6. Expanding beat / player pulse shockwave rings
     this.effects.render(ctx);
 
-    // 6. Interactive horizontal rail & sliding pendulum weight (during play & pause)
+    // 7. Interactive horizontal rail & sliding pendulum weight (during play & pause)
     if (
       metronome &&
       (state.mode === GAME_STATES.PLAYING || state.mode === GAME_STATES.PAUSED)
@@ -89,10 +102,18 @@ export class Renderer {
       this.metronomeRenderer.renderRailControl(ctx, metronome, accent, state.elapsedTime);
     }
 
-    // 7. Timing judgement feedback clearly above the cyclotron core
+    // 8. Half-life decay & platform cadence telemetry card
+    if (
+      halfLifeSystem &&
+      (state.mode === GAME_STATES.PLAYING || state.mode === GAME_STATES.PAUSED)
+    ) {
+      this.cadenceRenderer.renderTelemetry(ctx, metrics, halfLifeSystem, accent, state.debugVisible);
+    }
+
+    // 9. Timing judgement feedback clearly above the cyclotron core
     this._drawJudgement(ctx, cx, cy - arenaRadius * 0.96, state);
 
-    // 8. Optional developer telemetry overlay (press F3 or `)
+    // 10. Optional developer telemetry overlay (press F3 or `)
     if (state.debugVisible) {
       this._drawDebugOverlay(ctx, metrics, state, level, beatPhase);
     }
@@ -257,6 +278,7 @@ export class Renderer {
       `BEAT: ${state.totalBeats}/${state.targetBeats} (phase ${beatPhase.toFixed(2)})`,
       `STABILITY: ${Math.round(state.stability)}% | COMBO: ${state.combo}`,
       `WEIGHT: ${Math.round(state.weightBpm)} BPM (${(state.weightPosition * 100).toFixed(0)}%) ${state.resonanceLocked ? 'LOCK' : 'OFFSET'}`,
+      `HALF-LIFE: ${Math.round(state.isotopeRemaining * 100)}% | T=${state.oscillationPeriod.toFixed(3)}s | SYNC=${state.platformSyncScore}%`,
     ];
 
     const panelW = 310;

@@ -19,8 +19,10 @@ export class MetronomeMechanism {
     this.position = this.targetPosition;
     this.velocity = 0;
 
-    // Level target BPM & resonance lock tracking
+    // Level target BPM & effective half-life-compensated metrics
     this.targetBpm = 96;
+    this.effectiveBpm = 96;
+    this._externalBpmActive = false;
     this.targetPositionOnRail = this.bpmToPosition(96);
     this.isLocked = true;
     this.lockPulse = 0;
@@ -76,11 +78,22 @@ export class MetronomeMechanism {
   }
 
   /**
-   * Effective rounded BPM at the current smoothed weight position.
+   * Effective rounded BPM accounting for weight position and optional half-life decay.
    * @returns {number}
    */
   getEffectiveBpm() {
-    return this.positionToBpm(this.position);
+    return this.effectiveBpm;
+  }
+
+  /**
+   * Sync live decay-adjusted tempo and required rail marker from HalfLifeSystem.
+   * @param {{ effectiveBpm: number, targetBpm: number, requiredWeightPosition: number }} syncData
+   */
+  syncFromHalfLife({ effectiveBpm, targetBpm, requiredWeightPosition }) {
+    this._externalBpmActive = true;
+    this.effectiveBpm = effectiveBpm;
+    this.targetBpm = targetBpm;
+    this.targetPositionOnRail = Math.max(0, Math.min(1, requiredWeightPosition));
   }
 
   /**
@@ -99,6 +112,7 @@ export class MetronomeMechanism {
       this.position = this.targetPositionOnRail;
       this.velocity = 0;
     }
+    this.effectiveBpm = this.positionToBpm(this.position);
 
     this.lastDetentStep = Math.round(this.position * 20);
     this._checkResonanceLock(false);
@@ -250,6 +264,11 @@ export class MetronomeMechanism {
     }
 
     this.velocity = dt > 0 ? (this.position - prevPos) / dt : 0;
+
+    // Keep fallback effectiveBpm aligned when running standalone without HalfLifeSystem
+    if (!this._externalBpmActive) {
+      this.effectiveBpm = this.positionToBpm(this.position);
+    }
 
     // Update resonance lock glow & transition event
     this._checkResonanceLock(true);

@@ -112,10 +112,19 @@ export const METRONOME = Object.freeze({
   RAIL_HIT_PADDING_Y: 28,
 });
 
+export const HALF_LIFE = Object.freeze({
+  /** Step size (BPM) when clicking - / + tempo controls or pressing [ / ]. */
+  TEMPO_STEP_BPM: 4,
+  /** Isotope half-life seconds restored on a PERFECT on-beat pulse. */
+  PERFECT_RECHARGE_SECONDS: 1.4,
+});
+
 export const KEY_BINDINGS = Object.freeze({
   PULSE: ['Space', 'KeyJ', 'KeyK'],
   SLIDE_LEFT: ['ArrowLeft', 'KeyA'],
   SLIDE_RIGHT: ['ArrowRight', 'KeyD'],
+  TEMPO_DOWN: ['BracketLeft', 'Minus'],
+  TEMPO_UP: ['BracketRight', 'Equal'],
   FINE_MOD: ['ShiftLeft', 'ShiftRight'],
   PAUSE: ['Escape', 'KeyP'],
   MUTE: ['KeyM'],

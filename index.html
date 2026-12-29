@@ -41,6 +41,10 @@
       </div>
 
       <div class="hud-actions">
+        <div class="tempo-adjust" aria-label="Adjust target tempo">
+          <button id="btn-tempo-down" class="icon-btn icon-btn-step" type="button" title="Decrease Tempo ([ / -)" aria-label="Decrease target tempo">-</button>
+          <button id="btn-tempo-up" class="icon-btn icon-btn-step" type="button" title="Increase Tempo (] / +)" aria-label="Increase target tempo">+</button>
+        </div>
         <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle audio" aria-pressed="false" title="Mute / Unmute (M)">
           <span id="mute-label">SFX On</span>
         </button>
@@ -181,6 +185,10 @@
               <div class="control-row" role="listitem">
                 <span class="control-action">Fine Tune Weight</span>
                 <span class="control-keys"><kbd>Shift</kbd> + Slide / <kbd>Scroll</kbd></span>
+              </div>
+              <div class="control-row" role="listitem">
+                <span class="control-action">Adjust Target Tempo</span>
+                <span class="control-keys"><kbd>[</kbd> <kbd>]</kbd> <kbd>-</kbd> <kbd>+</kbd></span>
               </div>
               <div class="control-row" role="listitem">
                 <span class="control-action">Trigger Pulse</span>

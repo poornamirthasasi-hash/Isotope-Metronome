@@ -18,6 +18,8 @@ export class HudController {
     this.elMuteBtn = document.getElementById('btn-mute');
     this.elMuteLabel = document.getElementById('mute-label');
     this.elPauseBtn = document.getElementById('btn-pause');
+    this.elTempoDownBtn = document.getElementById('btn-tempo-down');
+    this.elTempoUpBtn = document.getElementById('btn-tempo-up');
 
     this.elStatusMessage = document.getElementById('status-message');
     this.elStatusState = document.getElementById('status-state');
@@ -119,9 +121,12 @@ export class HudController {
       this.elStatusState.textContent = state.mode;
       this.elStatusState.dataset.state = state.mode;
     }
+    const inSession =
+      state.mode === GAME_STATES.PLAYING || state.mode === GAME_STATES.PAUSED;
+    if (this.elTempoDownBtn) this.elTempoDownBtn.disabled = !inSession;
+    if (this.elTempoUpBtn) this.elTempoUpBtn.disabled = !inSession;
     if (this.elPauseBtn) {
-      this.elPauseBtn.disabled =
-        state.mode !== GAME_STATES.PLAYING && state.mode !== GAME_STATES.PAUSED;
+      this.elPauseBtn.disabled = !inSession;
       const pauseLabel = this.elPauseBtn.querySelector('span');
       const nextText = state.mode === GAME_STATES.PAUSED ? 'Resume' : 'Pause';
       if (pauseLabel) pauseLabel.textContent = nextText;

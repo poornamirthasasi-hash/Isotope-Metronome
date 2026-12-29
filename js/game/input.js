@@ -117,6 +117,12 @@ export class InputHandler {
       this.events.emit('input:pause');
     } else if (KEY_BINDINGS.MUTE.includes(code)) {
       this.events.emit('input:mute');
+    } else if (KEY_BINDINGS.TEMPO_DOWN.includes(code)) {
+      event.preventDefault();
+      this.events.emit('input:tempo', { direction: -1 });
+    } else if (KEY_BINDINGS.TEMPO_UP.includes(code)) {
+      event.preventDefault();
+      this.events.emit('input:tempo', { direction: 1 });
     } else if (KEY_BINDINGS.RESTART.includes(code)) {
       this.events.emit('input:restart');
     } else if (KEY_BINDINGS.DEBUG.includes(code)) {
