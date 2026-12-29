@@ -14,6 +14,9 @@ export class HudController {
     this.elScore = document.getElementById('hud-score');
     this.elBeat = document.getElementById('hud-beat');
     this.elStability = document.getElementById('hud-stability');
+    this.elSync = document.getElementById('hud-sync');
+    this.elTimer = document.getElementById('hud-timer');
+    this.elAlign = document.getElementById('hud-align');
     this.elTempPhase = document.getElementById('hud-temp-phase');
 
     this.elMuteBtn = document.getElementById('btn-mute');
@@ -132,6 +135,24 @@ export class HudController {
       this.elTempPhase.textContent = `${isExpansion ? 'EXPANSION' : 'CONTRACTION'} ${tempVal}°C`;
       this.elTempPhase.classList.toggle('thermal-expansion', isExpansion);
       this.elTempPhase.classList.toggle('thermal-contraction', !isExpansion);
+    }
+    if (this.elSync) {
+      const synced = state.syncedPlatforms ?? 0;
+      const total = state.totalPlatforms ?? 2;
+      this.elSync.textContent = `${synced} / ${total}`;
+      this.elSync.style.color = synced >= total && total > 0 ? '#59e3c6' : '';
+    }
+    if (this.elTimer) {
+      const totalSec = Math.max(0, Math.floor(state.sessionTime ?? 0));
+      const mins = String(Math.floor(totalSec / 60)).padStart(2, '0');
+      const secs = String(totalSec % 60).padStart(2, '0');
+      this.elTimer.textContent = `${mins}:${secs}`;
+    }
+    if (this.elAlign) {
+      const locked = Boolean(state.resonanceLocked);
+      this.elAlign.textContent = locked ? 'ALIGNED' : 'OFFSET';
+      this.elAlign.classList.toggle('align-ok', locked);
+      this.elAlign.classList.toggle('align-off', !locked);
     }
     if (this.elStatusState) {
       this.elStatusState.textContent = state.mode;

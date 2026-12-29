@@ -411,6 +411,26 @@ select {
   background: rgba(112, 214, 255, 0.12);
 }
 
+/* Alignment Status Feedback Badge */
+.align-badge {
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  border: 1px solid currentColor;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.align-ok {
+  color: var(--accent-isotope);
+  background: rgba(89, 227, 198, 0.12);
+}
+
+.align-off {
+  color: var(--accent-alert);
+  background: rgba(242, 109, 109, 0.12);
+}
+
 .btn-alert {
   background: var(--accent-alert);
   color: #1a0707;

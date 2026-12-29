@@ -151,6 +151,8 @@ function bootstrap() {
     state.platformCadenceBpm = cadence.cadenceBpm;
     state.platformSyncScore = cadence.syncScore;
     state.platformMatchQuality = cadence.matchQuality;
+    state.syncedPlatforms = platformSystem.getSyncedCount();
+    state.totalPlatforms = platformSystem.platforms.length;
   }
 
   function adjustTempo(deltaBpm) {
