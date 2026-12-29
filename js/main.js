@@ -14,6 +14,7 @@ import { MetronomeMechanism } from './game/metronome.js';
 import { HalfLifeSystem } from './game/halfLifeSystem.js';
 import { TemperatureSystem } from './game/temperatureSystem.js';
 import { PlatformSystem } from './game/platformSystem.js';
+import { CollisionSystem } from './game/collisionSystem.js';
 import { LevelManager } from './levels/levelManager.js';
 import { CanvasManager } from './rendering/canvasManager.js';
 import { EffectsManager } from './rendering/effects.js';
@@ -34,6 +35,7 @@ function bootstrap() {
   const halfLifeSystem = new HalfLifeSystem(events);
   const temperatureSystem = new TemperatureSystem(events);
   const platformSystem = new PlatformSystem(events);
+  const collisionSystem = new CollisionSystem(events);
   const canvasManager = new CanvasManager(canvas);
   const effects = new EffectsManager();
   const renderer = new Renderer(canvasManager, effects);
@@ -95,6 +97,7 @@ function bootstrap() {
     halfLifeSystem.configureForLevel(level);
     temperatureSystem.configureForLevel(level);
     platformSystem.configureForLevel(level);
+    collisionSystem.configureForLevel(level);
     const firstPlat = platformSystem.getActivePlatform();
     if (firstPlat) {
       halfLifeSystem.setTargetTempo(firstPlat.targetBpm);
@@ -385,6 +388,30 @@ function bootstrap() {
     hud.sync(state);
   });
 
+  events.on('collision:obstacle', ({ x, y }) => {
+    effects.spawnRing({
+      x,
+      y,
+      startRadius: 4,
+      maxRadius: 34,
+      duration: 0.35,
+      color: '#f26d6d',
+      lineWidth: 2,
+    });
+  });
+
+  events.on('collision:ring', ({ x, y }) => {
+    effects.spawnRing({
+      x,
+      y,
+      startRadius: 5,
+      maxRadius: 28,
+      duration: 0.3,
+      color: '#f5b951',
+      lineWidth: 1.8,
+    });
+  });
+
   events.on('platform:synced', ({ platform, syncedCount, totalCount }) => {
     audio.playLock();
     state.score += 150;
@@ -573,6 +600,13 @@ function bootstrap() {
           effectiveBpm: metronome.getEffectiveBpm(),
           isPlaying,
         });
+        collisionSystem.update(dt, {
+          metrics: canvasManager.getMetrics(),
+          metronome,
+          platformSystem,
+          rodScale: currentState.thermalRodScale ?? 1,
+          isPlaying,
+        });
         syncMetronomeState();
 
         renderer.update(dt, currentState, beatPhase);
@@ -586,6 +620,7 @@ function bootstrap() {
         metronome,
         halfLifeSystem,
         platformSystem,
+        collisionSystem,
       );
     },
   });

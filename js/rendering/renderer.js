@@ -51,7 +51,15 @@ export class Renderer {
    * @param {import('../game/metronome.js').MetronomeMechanism} [metronome]
    * @param {import('../game/halfLifeSystem.js').HalfLifeSystem} [halfLifeSystem]
    */
-  render(state, level, beatPhase, metronome = null, halfLifeSystem = null, platformSystem = null) {
+  render(
+    state,
+    level,
+    beatPhase,
+    metronome = null,
+    halfLifeSystem = null,
+    platformSystem = null,
+    collisionSystem = null,
+  ) {
     const metrics = this.canvasManager.getMetrics();
     const { ctx } = this.canvasManager;
     const { cx, cy, arenaRadius } = metrics;
@@ -100,7 +108,15 @@ export class Renderer {
     // 5. Calibrated metronome dial, beam sweep, and glowing isotope nucleus
     this._drawMetronomeCore(ctx, cx, cy, arenaRadius * 0.72, beatPhase, state, level, accent);
 
-    // 6. Expanding beat / player pulse shockwave rings
+    // 6. Environmental magnetic baffle obstacles & collision flashes
+    if (
+      collisionSystem &&
+      (state.mode === GAME_STATES.PLAYING || state.mode === GAME_STATES.PAUSED)
+    ) {
+      collisionSystem.render(ctx, metrics, accent);
+    }
+
+    // 7. Expanding beat / player pulse shockwave rings
     this.effects.render(ctx);
 
     // 7. Interactive horizontal rail & sliding pendulum weight (during play & pause)
