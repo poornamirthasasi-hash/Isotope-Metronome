@@ -389,7 +389,7 @@ function bootstrap() {
     hud.sync(state);
   });
 
-  events.on('collision:obstacle', ({ x, y }) => {
+  events.on('collision:obstacle', ({ obstacle, x, y }) => {
     effects.spawnRing({
       x,
       y,
@@ -399,6 +399,17 @@ function bootstrap() {
       color: '#f26d6d',
       lineWidth: 2,
     });
+    if (stateManager.current === GAME_STATES.PLAYING) {
+      state.combo = 0;
+      state.stability = Math.max(0, state.stability - 10);
+      audio.playFeedback('DRIFT');
+      hud.setStatus(`Blocked route hit (${obstacle.id})! -10% stability.`);
+      if (state.stability <= 0) {
+        stateManager.triggerGameOver('Containment breached after hitting blocked routes.');
+        return;
+      }
+      hud.sync(state);
+    }
   });
 
   events.on('collision:ring', ({ x, y }) => {
