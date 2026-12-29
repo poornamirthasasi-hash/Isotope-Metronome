@@ -48,6 +48,12 @@ export function createInitialState() {
     maxStability: STABILITY.MAX,
     gameOverReason: '',
 
+    // --- Interactive Metronome Mechanism ---
+    weightPosition: 0.36,
+    weightBpm: TIMING.DEFAULT_BPM,
+    resonanceLocked: true,
+    pendulumAngle: 0,
+
     // --- Session Progress ---
     /** @type {Record<string, number>} Best score keyed by levelId */
     bestScores: {},

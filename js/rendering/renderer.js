@@ -6,17 +6,25 @@
 
 import { GAME_STATES, PALETTE } from '../game/config.js';
 import { CyclotronEnvironment } from './environment.js';
+import { MetronomeRenderer } from './metronomeRenderer.js';
 
 export class Renderer {
   /**
    * @param {import('./canvasManager.js').CanvasManager} canvasManager
    * @param {import('./effects.js').EffectsManager} effects
    * @param {CyclotronEnvironment} [environment]
+   * @param {MetronomeRenderer} [metronomeRenderer]
    */
-  constructor(canvasManager, effects, environment = new CyclotronEnvironment()) {
+  constructor(
+    canvasManager,
+    effects,
+    environment = new CyclotronEnvironment(),
+    metronomeRenderer = new MetronomeRenderer(),
+  ) {
     this.canvasManager = canvasManager;
     this.effects = effects;
     this.environment = environment;
+    this.metronomeRenderer = metronomeRenderer;
   }
 
   /**
@@ -36,8 +44,9 @@ export class Renderer {
    * @param {object} state
    * @param {import('../levels/levelSchema.js').LevelDefinition} level
    * @param {number} beatPhase Normalized [0, 1) position within the current beat
+   * @param {import('../game/metronome.js').MetronomeMechanism} [metronome]
    */
-  render(state, level, beatPhase) {
+  render(state, level, beatPhase, metronome = null) {
     const metrics = this.canvasManager.getMetrics();
     const { ctx } = this.canvasManager;
     const { cx, cy, arenaRadius } = metrics;
@@ -60,16 +69,30 @@ export class Renderer {
     // 2. Session progress arc riding cleanly inside the outer containment track
     this._drawProgressRing(ctx, cx, cy, arenaRadius * 1.02, state, accent);
 
-    // 3. Calibrated metronome dial, beam sweep, and glowing isotope nucleus
+    // 3. Swinging cyclotron pendulum arm synced to the sliding weight's BPM
+    if (metronome) {
+      metronome.updateLayout(metrics);
+      this.metronomeRenderer.renderPendulum(ctx, metrics, metronome, accent);
+    }
+
+    // 4. Calibrated metronome dial, beam sweep, and glowing isotope nucleus
     this._drawMetronomeCore(ctx, cx, cy, arenaRadius * 0.72, beatPhase, state, level, accent);
 
-    // 4. Expanding beat / player pulse shockwave rings
+    // 5. Expanding beat / player pulse shockwave rings
     this.effects.render(ctx);
 
-    // 5. Timing judgement feedback below the stator housing
-    this._drawJudgement(ctx, cx, cy + arenaRadius * 1.62, state);
+    // 6. Interactive horizontal rail & sliding pendulum weight (during play & pause)
+    if (
+      metronome &&
+      (state.mode === GAME_STATES.PLAYING || state.mode === GAME_STATES.PAUSED)
+    ) {
+      this.metronomeRenderer.renderRailControl(ctx, metronome, accent, state.elapsedTime);
+    }
 
-    // 6. Optional developer telemetry overlay (press D)
+    // 7. Timing judgement feedback clearly above the cyclotron core
+    this._drawJudgement(ctx, cx, cy - arenaRadius * 0.96, state);
+
+    // 8. Optional developer telemetry overlay (press F3 or `)
     if (state.debugVisible) {
       this._drawDebugOverlay(ctx, metrics, state, level, beatPhase);
     }
@@ -233,6 +256,7 @@ export class Renderer {
       `LEVEL: ${level.id} (${level.bpm} BPM, ${level.beatsPerMeasure}/4)`,
       `BEAT: ${state.totalBeats}/${state.targetBeats} (phase ${beatPhase.toFixed(2)})`,
       `STABILITY: ${Math.round(state.stability)}% | COMBO: ${state.combo}`,
+      `WEIGHT: ${Math.round(state.weightBpm)} BPM (${(state.weightPosition * 100).toFixed(0)}%) ${state.resonanceLocked ? 'LOCK' : 'OFFSET'}`,
     ];
 
     const panelW = 310;

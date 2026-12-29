@@ -88,4 +88,54 @@ export class AudioEngine {
     osc.start(now);
     osc.stop(now + 0.15);
   }
+
+  /**
+   * Play a soft mechanical rail detent click as the player slides the pendulum weight.
+   * @param {number} [normalizedPos=0.5]
+   */
+  playDetent(normalizedPos = 0.5) {
+    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'sine';
+    const baseFreq = 320 + Math.max(0, Math.min(1, normalizedPos)) * 340;
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.6, now + 0.024);
+
+    gain.gain.setValueAtTime(0.032, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.03);
+  }
+
+  /**
+   * Play a subtle resonant harmonic chime when the sliding weight locks onto target BPM.
+   */
+  playLock() {
+    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(659.25, now);
+    osc.frequency.exponentialRampToValueAtTime(987.77, now + 0.09);
+
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.17);
+  }
 }

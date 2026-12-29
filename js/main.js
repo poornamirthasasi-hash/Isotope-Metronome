@@ -10,6 +10,7 @@ import { StateManager } from './game/stateManager.js';
 import { AudioEngine } from './game/audio.js';
 import { InputHandler } from './game/input.js';
 import { GameEngine } from './game/engine.js';
+import { MetronomeMechanism } from './game/metronome.js';
 import { LevelManager } from './levels/levelManager.js';
 import { CanvasManager } from './rendering/canvasManager.js';
 import { EffectsManager } from './rendering/effects.js';
@@ -26,16 +27,58 @@ function bootstrap() {
   const state = createInitialState();
   const levelManager = new LevelManager();
   const audio = new AudioEngine();
-  const input = new InputHandler(canvas, events);
+  const metronome = new MetronomeMechanism(events);
   const canvasManager = new CanvasManager(canvas);
   const effects = new EffectsManager();
   const renderer = new Renderer(canvasManager, effects);
   const hud = new HudController();
 
+  const input = new InputHandler(canvas, events, {
+    onPointerDown: (x, y, pointerId) => {
+      if (state.mode !== GAME_STATES.PLAYING) return false;
+      audio.unlock();
+      metronome.updateLayout(canvasManager.getMetrics());
+      const captured = metronome.handlePointerDown(x, y, pointerId);
+      if (captured) {
+        canvas.style.cursor = 'grabbing';
+      }
+      return captured;
+    },
+    onPointerMove: (x, y, pointerId) => {
+      if (state.mode !== GAME_STATES.PLAYING) {
+        canvas.style.cursor = 'default';
+        return;
+      }
+      metronome.updateLayout(canvasManager.getMetrics());
+      metronome.handlePointerMove(x, y, pointerId);
+      canvas.style.cursor = metronome.isDragging
+        ? 'grabbing'
+        : metronome.isHovering
+          ? 'grab'
+          : 'crosshair';
+    },
+    onPointerUp: (pointerId) => {
+      metronome.handlePointerUp(pointerId);
+      if (state.mode === GAME_STATES.PLAYING) {
+        canvas.style.cursor = metronome.isHovering ? 'grab' : 'crosshair';
+      }
+    },
+    onWheel: (deltaY, isFine) => {
+      if (state.mode !== GAME_STATES.PLAYING) return;
+      audio.unlock();
+      metronome.handleWheel(deltaY, isFine);
+    },
+  });
+
   function loadLevel(index) {
     const level = levelManager.loadByIndex(index);
     state.levelIndex = levelManager.currentIndex;
     applyLevelToState(state, level);
+    metronome.reset();
+    metronome.setLevelTarget(level.bpm, { snapWeight: true });
+    state.weightPosition = metronome.position;
+    state.weightBpm = metronome.getEffectiveBpm();
+    state.resonanceLocked = metronome.isLocked;
     effects.clear();
     hud.sync(state);
     return level;
@@ -236,6 +279,24 @@ function bootstrap() {
     hud.sync(state);
   });
 
+  events.on('metronome:detent', ({ position }) => {
+    audio.playDetent(position);
+  });
+
+  events.on('metronome:locked', () => {
+    audio.playLock();
+    const { x, y } = metronome.getWeightCenter();
+    effects.spawnRing({
+      x,
+      y,
+      startRadius: 12,
+      maxRadius: 56,
+      duration: 0.4,
+      color: '#59e3c6',
+      lineWidth: 2,
+    });
+  });
+
   events.on('level:complete', () => {
     stateManager.completeLevel('target-beats-reached');
   });
@@ -381,11 +442,23 @@ function bootstrap() {
     onUpdate: (dt, currentState, beatPhase) => {
       effects.update(dt);
       if (currentState.mode !== GAME_STATES.PAUSED) {
+        const isPlaying = currentState.mode === GAME_STATES.PLAYING;
+        metronome.update(dt, {
+          slideDir: isPlaying ? input.getSlideDirection() : 0,
+          fine: isPlaying && input.isFinePressed(),
+          isPlaying,
+          beatPhase,
+        });
+        currentState.weightPosition = metronome.position;
+        currentState.weightBpm = metronome.getEffectiveBpm();
+        currentState.resonanceLocked = metronome.isLocked;
+        currentState.pendulumAngle = metronome.pendulumAngle;
+
         renderer.update(dt, currentState, beatPhase);
       }
     },
     onRender: (currentState, beatPhase) => {
-      renderer.render(currentState, levelManager.getCurrentLevel(), beatPhase);
+      renderer.render(currentState, levelManager.getCurrentLevel(), beatPhase, metronome);
     },
   });
 

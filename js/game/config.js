@@ -93,10 +93,32 @@ export const PALETTE = Object.freeze({
   textMuted: '#6d8494',
 });
 
+export const METRONOME = Object.freeze({
+  /** Minimum tempo mapped to the left edge of the horizontal rail. */
+  MIN_BPM: 60,
+  /** Maximum tempo mapped to the right edge of the horizontal rail. */
+  MAX_BPM: 160,
+  /** Allowed BPM difference to count as resonance locked on the target marker. */
+  RESONANCE_TOLERANCE_BPM: 2.5,
+  /** Normalized rail width fraction per second while holding Left/Right or A/D. */
+  KEYBOARD_SLIDE_SPEED: 0.62,
+  /** Speed multiplier when Shift is held for micro-tuning precision. */
+  FINE_SPEED_MULTIPLIER: 0.28,
+  /** Smooth exponential damping strength for weight gliding. */
+  SMOOTH_DAMPING: 18,
+  /** Maximum pendulum swing angle (radians) from vertical center. */
+  PENDULUM_MAX_ANGLE: 0.62,
+  /** Pointer hit padding around the horizontal rail (px). */
+  RAIL_HIT_PADDING_Y: 28,
+});
+
 export const KEY_BINDINGS = Object.freeze({
   PULSE: ['Space', 'KeyJ', 'KeyK'],
+  SLIDE_LEFT: ['ArrowLeft', 'KeyA'],
+  SLIDE_RIGHT: ['ArrowRight', 'KeyD'],
+  FINE_MOD: ['ShiftLeft', 'ShiftRight'],
   PAUSE: ['Escape', 'KeyP'],
   MUTE: ['KeyM'],
   RESTART: ['KeyR'],
-  DEBUG: ['KeyD'],
+  DEBUG: ['F3', 'Backquote'],
 });
