@@ -59,6 +59,13 @@ export function createInitialState() {
     platformSyncScore: 100,
     platformMatchQuality: 'LOCKED',
 
+    // --- Ambient Temperature Simulation ---
+    temperatureC: 22,
+    temperaturePhase: 'EXPANSION',
+    temperatureNormalized: 0,
+    thermalFactor: 1,
+    thermalRodScale: 1,
+
     // --- Session Progress ---
     /** @type {Record<string, number>} Best score keyed by levelId */
     bestScores: {},

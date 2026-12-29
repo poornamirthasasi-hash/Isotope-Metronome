@@ -71,6 +71,9 @@ export class Renderer {
       isPlaying: state.mode === GAME_STATES.PLAYING,
     });
 
+    // Subtle ambient thermal tint haze (warm amber in EXPANSION, cool ice-blue in CONTRACTION)
+    this._drawThermalAtmosphere(ctx, metrics, state);
+
     // 2. Flanking resonance platforms driven by the calculated platform cadence
     if (
       halfLifeSystem &&
@@ -82,10 +85,16 @@ export class Renderer {
     // 3. Session progress arc riding cleanly inside the outer containment track
     this._drawProgressRing(ctx, cx, cy, arenaRadius * 1.02, state, accent);
 
-    // 4. Swinging cyclotron pendulum arm synced to the sliding weight's BPM
+    // 4. Swinging cyclotron pendulum arm synced to the sliding weight's BPM & thermal expansion
     if (metronome) {
       metronome.updateLayout(metrics);
-      this.metronomeRenderer.renderPendulum(ctx, metrics, metronome, accent);
+      this.metronomeRenderer.renderPendulum(
+        ctx,
+        metrics,
+        metronome,
+        accent,
+        state.thermalRodScale ?? 1,
+      );
     }
 
     // 5. Calibrated metronome dial, beam sweep, and glowing isotope nucleus
@@ -102,12 +111,19 @@ export class Renderer {
       this.metronomeRenderer.renderRailControl(ctx, metronome, accent, state.elapsedTime);
     }
 
-    // 8. Half-life decay & platform cadence telemetry card
+    // 8. Half-life decay, platform cadence & thermal telemetry card
     if (
       halfLifeSystem &&
       (state.mode === GAME_STATES.PLAYING || state.mode === GAME_STATES.PAUSED)
     ) {
-      this.cadenceRenderer.renderTelemetry(ctx, metrics, halfLifeSystem, accent, state.debugVisible);
+      this.cadenceRenderer.renderTelemetry(ctx, metrics, halfLifeSystem, accent, {
+        hideForDebug: state.debugVisible,
+        thermal: {
+          phase: state.temperaturePhase,
+          temperatureC: state.temperatureC,
+          thermalPeriodFactor: state.thermalFactor,
+        },
+      });
     }
 
     // 9. Timing judgement feedback clearly above the cyclotron core
@@ -117,6 +133,32 @@ export class Renderer {
     if (state.debugVisible) {
       this._drawDebugOverlay(ctx, metrics, state, level, beatPhase);
     }
+  }
+
+  _drawThermalAtmosphere(ctx, metrics, state) {
+    const norm = state.temperatureNormalized ?? 0;
+    const strength = Math.abs(norm);
+    if (strength < 0.04) return;
+
+    const { width, height, cx, cy, arenaRadius } = metrics;
+    const tint = norm > 0 ? '255, 138, 66' : '90, 206, 255';
+    const alpha = Math.min(0.14, strength * 0.13);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const grad = ctx.createRadialGradient(
+      cx,
+      cy,
+      arenaRadius * 0.8,
+      cx,
+      cy,
+      Math.max(width, height) * 0.65,
+    );
+    grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    grad.addColorStop(1, `rgba(${tint}, ${alpha})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
   }
 
   _drawProgressRing(ctx, cx, cy, radius, state, accent) {
@@ -279,6 +321,7 @@ export class Renderer {
       `STABILITY: ${Math.round(state.stability)}% | COMBO: ${state.combo}`,
       `WEIGHT: ${Math.round(state.weightBpm)} BPM (${(state.weightPosition * 100).toFixed(0)}%) ${state.resonanceLocked ? 'LOCK' : 'OFFSET'}`,
       `HALF-LIFE: ${Math.round(state.isotopeRemaining * 100)}% | T=${state.oscillationPeriod.toFixed(3)}s | SYNC=${state.platformSyncScore}%`,
+      `TEMP: ${state.temperaturePhase} ${Math.round(state.temperatureC)}°C (${state.thermalFactor.toFixed(2)}x)`,
     ];
 
     const panelW = 310;

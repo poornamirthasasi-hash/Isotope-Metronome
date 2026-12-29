@@ -97,9 +97,9 @@ export class CadenceRenderer {
    * @param {object} metrics
    * @param {import('../game/halfLifeSystem.js').HalfLifeSystem} halfLifeSystem
    * @param {string} accent
-   * @param {boolean} [hideForDebug=false]
+   * @param {object} [options]
    */
-  renderTelemetry(ctx, metrics, halfLifeSystem, accent, hideForDebug = false) {
+  renderTelemetry(ctx, metrics, halfLifeSystem, accent, { hideForDebug = false, thermal = null } = {}) {
     if (hideForDebug || metrics.width < 520) return;
 
     const primary = halfLifeSystem.getPrimary();
@@ -116,8 +116,8 @@ export class CadenceRenderer {
 
     const x = 16;
     const y = 16;
-    const w = 228;
-    const h = 114;
+    const w = 236;
+    const h = thermal ? 132 : 114;
 
     ctx.save();
 
@@ -163,6 +163,13 @@ export class CadenceRenderer {
       ['Cadence f', `${cadence.cadenceHz.toFixed(2)} Hz (${Math.round(cadence.cadenceBpm)})`],
       ['Sync Match', `${cadence.syncScore}%  [${cadence.mode}]`],
     ];
+    if (thermal) {
+      const sign = thermal.temperatureC >= 0 ? '+' : '';
+      rows.push([
+        thermal.phase === 'EXPANSION' ? 'Expansion' : 'Contraction',
+        `${sign}${Math.round(thermal.temperatureC)}°C (${thermal.thermalPeriodFactor.toFixed(2)}x)`,
+      ]);
+    }
 
     rows.forEach(([label, value], i) => {
       const ry = y + 54 + i * 16;
@@ -171,7 +178,11 @@ export class CadenceRenderer {
       ctx.fillText(label, x + 12, ry);
 
       ctx.textAlign = 'right';
-      ctx.fillStyle = i === 3 ? qualityColor : '#e8f1f5';
+      if (i === 4 && thermal) {
+        ctx.fillStyle = thermal.phase === 'EXPANSION' ? '#ff9c59' : '#70d6ff';
+      } else {
+        ctx.fillStyle = i === 3 ? qualityColor : '#e8f1f5';
+      }
       ctx.fillText(value, x + w - 12, ry);
     });
 

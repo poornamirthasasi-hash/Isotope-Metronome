@@ -379,6 +379,27 @@ select {
   color: var(--accent-alert);
 }
 
+/* Thermal Expansion / Contraction HUD Badge */
+.thermal-badge {
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+  transition: color var(--transition-med), background-color var(--transition-med), border-color var(--transition-med);
+}
+
+.thermal-expansion {
+  color: #ff9c59;
+  background: rgba(255, 156, 89, 0.12);
+}
+
+.thermal-contraction {
+  color: #70d6ff;
+  background: rgba(112, 214, 255, 0.12);
+}
+
 .btn-alert {
   background: var(--accent-alert);
   color: #1a0707;

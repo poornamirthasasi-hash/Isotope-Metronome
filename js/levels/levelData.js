@@ -19,6 +19,10 @@ export const LEVEL_DATA = Object.freeze([
     minBpm: 60,
     maxBpm: 160,
     platformMode: 'SINGLE',
+    minTempC: -4,
+    maxTempC: 54,
+    tempCycleDuration: 30,
+    tempSensitivity: 0.1,
   },
   {
     id: 'phase-02',
@@ -34,6 +38,10 @@ export const LEVEL_DATA = Object.freeze([
     minBpm: 60,
     maxBpm: 160,
     platformMode: 'ALTERNATING',
+    minTempC: -12,
+    maxTempC: 66,
+    tempCycleDuration: 24,
+    tempSensitivity: 0.14,
   },
   {
     id: 'phase-03',
@@ -49,5 +57,9 @@ export const LEVEL_DATA = Object.freeze([
     minBpm: 60,
     maxBpm: 160,
     platformMode: 'HARMONIC',
+    minTempC: -20,
+    maxTempC: 76,
+    tempCycleDuration: 18,
+    tempSensitivity: 0.18,
   },
 ]);

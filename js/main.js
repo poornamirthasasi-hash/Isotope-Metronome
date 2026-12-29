@@ -12,6 +12,7 @@ import { InputHandler } from './game/input.js';
 import { GameEngine } from './game/engine.js';
 import { MetronomeMechanism } from './game/metronome.js';
 import { HalfLifeSystem } from './game/halfLifeSystem.js';
+import { TemperatureSystem } from './game/temperatureSystem.js';
 import { LevelManager } from './levels/levelManager.js';
 import { CanvasManager } from './rendering/canvasManager.js';
 import { EffectsManager } from './rendering/effects.js';
@@ -30,6 +31,7 @@ function bootstrap() {
   const audio = new AudioEngine();
   const metronome = new MetronomeMechanism(events);
   const halfLifeSystem = new HalfLifeSystem(events);
+  const temperatureSystem = new TemperatureSystem(events);
   const canvasManager = new CanvasManager(canvas);
   const effects = new EffectsManager();
   const renderer = new Renderer(canvasManager, effects);
@@ -77,12 +79,33 @@ function bootstrap() {
     state.levelIndex = levelManager.currentIndex;
     applyLevelToState(state, level);
     halfLifeSystem.configureForLevel(level);
+    temperatureSystem.configureForLevel(level);
+    syncThermalState();
     metronome.reset();
     metronome.setLevelTarget(halfLifeSystem.targetCadenceBpm, { snapWeight: true });
     syncMetronomeState();
     effects.clear();
     hud.sync(state);
     return level;
+  }
+
+  function syncThermalState() {
+    const snap = temperatureSystem.getSnapshot();
+    const prevTempRounded = Math.round(state.temperatureC);
+    const prevPhase = state.temperaturePhase;
+
+    state.temperatureC = snap.temperatureC;
+    state.temperaturePhase = snap.phase;
+    state.temperatureNormalized = snap.normalizedTemp;
+    state.thermalFactor = snap.thermalPeriodFactor;
+    state.thermalRodScale = snap.rodScale;
+
+    halfLifeSystem.setThermalFactor(snap.thermalPeriodFactor);
+
+    // Refresh DOM HUD only when displayed integer °C or phase actually changes
+    if (Math.round(snap.temperatureC) !== prevTempRounded || snap.phase !== prevPhase) {
+      hud.sync(state);
+    }
   }
 
   function syncMetronomeState() {
@@ -330,6 +353,17 @@ function bootstrap() {
     });
   });
 
+  events.on('temperature:phase-change', ({ to, temperatureC }) => {
+    if (stateManager.current === GAME_STATES.PLAYING) {
+      hud.setStatus(
+        to === 'EXPANSION'
+          ? `Thermal EXPANSION (${Math.round(temperatureC)}°C) — period stretching slower.`
+          : `Thermal CONTRACTION (${Math.round(temperatureC)}°C) — period tightening faster.`,
+      );
+    }
+    hud.sync(state);
+  });
+
   events.on('level:complete', () => {
     stateManager.completeLevel('target-beats-reached');
   });
@@ -492,6 +526,10 @@ function bootstrap() {
           isPlaying,
           beatPhase,
         });
+        // Gently advance ambient temperature during play (and softly on menus)
+        temperatureSystem.update(isPlaying ? dt : dt * 0.35);
+        syncThermalState();
+
         halfLifeSystem.setPrimaryWeightPosition(metronome.position);
         halfLifeSystem.update(dt, { isPlaying });
         syncMetronomeState();

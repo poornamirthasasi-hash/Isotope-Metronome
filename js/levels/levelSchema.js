@@ -19,6 +19,10 @@
  * @property {number} [maxBpm] - Maximum adjustable rail tempo for this level.
  * @property {number} [targetCadenceBpm] - Matching target platform cadence BPM (defaults to bpm).
  * @property {'SINGLE' | 'ALTERNATING' | 'HARMONIC'} [platformMode] - Cadence coupling mode.
+ * @property {number} [minTempC] - Coldest ambient temperature during Contraction (°C).
+ * @property {number} [maxTempC] - Hottest ambient temperature during Expansion (°C).
+ * @property {number} [tempCycleDuration] - Seconds for one full Expansion/Contraction cycle.
+ * @property {number} [tempSensitivity] - Max fractional timing shift from ambient temperature.
  */
 
 /**

@@ -51,6 +51,9 @@ export class HalfLifeMetronome {
     this.age = 0;
     this.remainingFraction = 1;
 
+    // External ambient temperature period multiplier (1 = neutral, >1 expansion, <1 contraction)
+    this.thermalFactor = 1;
+
     // Weight position [0, 1] controls base tempo prior to decay drift
     this.weightPosition =
       initialWeightPosition === null
@@ -102,11 +105,20 @@ export class HalfLifeMetronome {
   }
 
   /**
-   * Effective oscillation period (seconds) combining weight position and half-life decay.
+   * Effective oscillation period (seconds) combining weight position, half-life decay,
+   * and ambient laboratory temperature expansion/contraction.
    * @returns {number}
    */
   getEffectivePeriod() {
-    return this.getBasePeriod(this.weightPosition) * this.getDriftFactor();
+    return this.getBasePeriod(this.weightPosition) * this.getDriftFactor() * this.thermalFactor;
+  }
+
+  /**
+   * Apply ambient thermal expansion/contraction period multiplier.
+   * @param {number} factor (> 1 slows oscillation during EXPANSION, < 1 speeds up during CONTRACTION)
+   */
+  setThermalFactor(factor) {
+    this.thermalFactor = Math.max(0.5, Math.min(1.8, factor));
   }
 
   /**
@@ -132,7 +144,7 @@ export class HalfLifeMetronome {
    * @returns {number}
    */
   getCompensatedWeightPosition(desiredBpm = this.targetBpm) {
-    const compensatedBaseBpm = desiredBpm * this.getDriftFactor();
+    const compensatedBaseBpm = desiredBpm * this.getDriftFactor() * this.thermalFactor;
     return this.bpmToWeightPosition(compensatedBaseBpm);
   }
 
@@ -224,6 +236,7 @@ export class HalfLifeMetronome {
       targetBpm: this.targetBpm,
       periodSeconds: effectivePeriod,
       frequencyHz: 1 / effectivePeriod,
+      thermalFactor: this.thermalFactor,
       phase: this.phase,
       phaseErrorBpm,
       matchQuality,
@@ -416,6 +429,16 @@ export class HalfLifeSystem {
     const primary = this.getPrimary();
     if (primary) {
       primary.setWeightPosition(weightPosition);
+    }
+  }
+
+  /**
+   * Apply ambient temperature period factor to all active metronomes.
+   * @param {number} factor
+   */
+  setThermalFactor(factor) {
+    for (const m of this.metronomes) {
+      m.setThermalFactor(factor);
     }
   }
 

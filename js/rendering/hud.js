@@ -14,6 +14,7 @@ export class HudController {
     this.elScore = document.getElementById('hud-score');
     this.elBeat = document.getElementById('hud-beat');
     this.elStability = document.getElementById('hud-stability');
+    this.elTempPhase = document.getElementById('hud-temp-phase');
 
     this.elMuteBtn = document.getElementById('btn-mute');
     this.elMuteLabel = document.getElementById('mute-label');
@@ -116,6 +117,13 @@ export class HudController {
       if (pct <= 25) this.elStability.classList.add('stability-crit');
       else if (pct <= 60) this.elStability.classList.add('stability-warn');
       else this.elStability.classList.add('stability-ok');
+    }
+    if (this.elTempPhase) {
+      const tempVal = Math.round(state.temperatureC ?? 22);
+      const isExpansion = state.temperaturePhase !== 'CONTRACTION';
+      this.elTempPhase.textContent = `${isExpansion ? 'EXPANSION' : 'CONTRACTION'} ${tempVal}°C`;
+      this.elTempPhase.classList.toggle('thermal-expansion', isExpansion);
+      this.elTempPhase.classList.toggle('thermal-contraction', !isExpansion);
     }
     if (this.elStatusState) {
       this.elStatusState.textContent = state.mode;

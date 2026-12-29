@@ -14,11 +14,12 @@ export class MetronomeRenderer {
    * @param {object} metrics
    * @param {import('../game/metronome.js').MetronomeMechanism} mechanism
    * @param {string} accent
+   * @param {number} [rodScale=1] Subtle thermal expansion (>1) / contraction (<1) scale
    */
-  renderPendulum(ctx, metrics, mechanism, accent) {
+  renderPendulum(ctx, metrics, mechanism, accent, rodScale = 1) {
     const { cx, cy, arenaRadius } = metrics;
     const pivotY = cy + arenaRadius * 0.62;
-    const armLength = arenaRadius * 1.18;
+    const armLength = arenaRadius * 1.18 * rodScale;
     const activeColor = mechanism.isLocked ? accent : PALETTE.amber;
 
     ctx.save();
