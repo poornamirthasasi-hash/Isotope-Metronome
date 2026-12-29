@@ -23,6 +23,10 @@ export const LEVEL_DATA = Object.freeze([
     maxTempC: 54,
     tempCycleDuration: 30,
     tempSensitivity: 0.1,
+    platforms: [
+      { id: 'plat-a', label: 'PLAT-A', targetBpm: 84, side: -1, slot: 0, accentColor: '#59e3c6' },
+      { id: 'plat-b', label: 'PLAT-B', targetBpm: 108, side: 1, slot: 0, accentColor: '#73edd3' },
+    ],
   },
   {
     id: 'phase-02',
@@ -42,6 +46,11 @@ export const LEVEL_DATA = Object.freeze([
     maxTempC: 66,
     tempCycleDuration: 24,
     tempSensitivity: 0.14,
+    platforms: [
+      { id: 'plat-a', label: 'PLAT-A', targetBpm: 80, side: -1, slot: 0, accentColor: '#5eb8ff' },
+      { id: 'plat-b', label: 'PLAT-B', targetBpm: 112, side: 1, slot: 0, accentColor: '#59e3c6' },
+      { id: 'plat-c', label: 'PLAT-C', targetBpm: 132, side: 1, slot: 1, accentColor: '#a78bfa' },
+    ],
   },
   {
     id: 'phase-03',
@@ -61,5 +70,11 @@ export const LEVEL_DATA = Object.freeze([
     maxTempC: 76,
     tempCycleDuration: 18,
     tempSensitivity: 0.18,
+    platforms: [
+      { id: 'plat-a', label: 'PLAT-A', targetBpm: 76, side: -1, slot: 0, accentColor: '#f5b951' },
+      { id: 'plat-b', label: 'PLAT-B', targetBpm: 104, side: -1, slot: 1, accentColor: '#5eb8ff' },
+      { id: 'plat-c', label: 'PLAT-C', targetBpm: 128, side: 1, slot: 0, accentColor: '#59e3c6' },
+      { id: 'plat-d', label: 'PLAT-D', targetBpm: 146, side: 1, slot: 1, accentColor: '#f26d6d' },
+    ],
   },
 ]);

@@ -10,82 +10,148 @@ import { PALETTE } from '../game/config.js';
 
 export class CadenceRenderer {
   /**
-   * Render left & right resonance platforms synced to the calculated cadence.
+   * Render multiple animated resonance platforms, each moving and pulsing at its
+   * own distinct target tempo with visual cadence and sync progress indicators.
    * @param {CanvasRenderingContext2D} ctx
    * @param {object} metrics
    * @param {import('../game/halfLifeSystem.js').HalfLifeSystem} halfLifeSystem
    * @param {string} accent
+   * @param {import('../game/platformSystem.js').PlatformSystem | null} [platformSystem]
    */
-  renderPlatforms(ctx, metrics, halfLifeSystem, accent) {
-    const { width, cx, cy, arenaRadius } = metrics;
-    const cadence = halfLifeSystem.lastCadence;
-    if (!cadence || !cadence.items || cadence.items.length === 0) return;
-
-    const qualityColor =
-      cadence.matchQuality === 'LOCKED'
-        ? accent
-        : cadence.matchQuality === 'NEAR'
-          ? PALETTE.amber
-          : PALETTE.alert;
+  renderPlatforms(ctx, metrics, halfLifeSystem, accent, platformSystem = null) {
+    const { width, height, cx, cy, arenaRadius } = metrics;
+    const platforms = platformSystem?.platforms ?? [];
+    if (platforms.length === 0) return;
 
     // Position platforms flanking the stator ring cleanly if viewport has room
-    const offsetX = Math.min(width * 0.41, arenaRadius * 1.98);
-    if (offsetX < arenaRadius * 1.56) return;
+    const offsetX = Math.min(width * 0.41, arenaRadius * 2.02);
+    if (offsetX < arenaRadius * 1.42) return;
 
-    const platW = Math.max(48, Math.min(82, arenaRadius * 0.42));
-    const platH = 12;
-    const flash = halfLifeSystem.platformPulseFlash;
+    const platW = Math.max(82, Math.min(118, arenaRadius * 0.62));
+    const platH = 44;
 
-    [-1, 1].forEach((side, idx) => {
+    const leftCount = platforms.filter((p) => p.side < 0).length;
+    const rightCount = platforms.filter((p) => p.side >= 0).length;
+
+    platforms.forEach((plat, idx) => {
+      const side = plat.side < 0 ? -1 : 1;
+      const sideTotal = side < 0 ? leftCount : rightCount;
+      const slotSpacing = Math.min(92, (height - 180) / Math.max(1, sideTotal));
+      const baseY = cy + (plat.slot - (sideTotal - 1) * 0.5) * slotSpacing;
+
+      // Animated vertical movement synced to this platform's own target tempo
+      const bounce = Math.sin(plat.phase * Math.PI * 2) * 9;
       const px = cx + side * offsetX;
-      const py = cy + Math.sin((halfLifeSystem.platformPhase + idx * 0.5) * Math.PI * 2) * 8;
-      const isActiveSide = cadence.activePlatformIndex === idx;
-      const glow = isActiveSide ? 0.55 + flash * 0.45 : 0.16;
+      const py = baseY + bounce;
+
+      const isActive = platformSystem.activeIndex === idx;
+      const color = plat.synced
+        ? '#59e3c6'
+        : plat.matchQuality === 'LOCKED'
+          ? accent
+          : plat.matchQuality === 'NEAR'
+            ? PALETTE.amber
+            : plat.accentColor || accent;
+
+      // Save screen bounds for click-to-target interaction
+      plat.bounds.x = px - platW * 0.5;
+      plat.bounds.y = py - platH * 0.5;
+      plat.bounds.w = platW;
+      plat.bounds.h = platH;
 
       ctx.save();
 
-      // Luminous sync conduit linking stator ring to the platform when LOCKED / NEAR
-      if (cadence.matchQuality !== 'DRIFT') {
+      // Luminous sync conduit linking stator ring to the active/synced platform
+      if (isActive || plat.synced) {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         const statorEdgeX = cx + side * (arenaRadius * 1.48);
         ctx.beginPath();
         ctx.moveTo(statorEdgeX, cy);
         ctx.lineTo(px - side * (platW * 0.5), py);
-        ctx.strokeStyle = this._withAlpha(qualityColor, isActiveSide ? 0.24 + flash * 0.2 : 0.08);
-        ctx.lineWidth = isActiveSide ? 2.5 : 1.2;
-        ctx.setLineDash(cadence.matchQuality === 'LOCKED' ? [] : [5, 6]);
+        ctx.strokeStyle = this._withAlpha(
+          color,
+          plat.synced ? 0.34 : 0.16 + plat.pulseFlash * 0.22,
+        );
+        ctx.lineWidth = plat.synced ? 2.4 : isActive ? 2 : 1.2;
+        ctx.setLineDash(plat.synced || plat.matchQuality === 'LOCKED' ? [] : [5, 6]);
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.restore();
       }
 
-      // Platform halo glow
+      // Expanding beat pulse ring around the platform cadence orb
+      const orbX = px - side * (platW * 0.33);
+      const orbY = py - 5;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = this._withAlpha(qualityColor, glow * 0.3);
-      this._roundRect(ctx, px - platW * 0.58, py - platH, platW * 1.16, platH * 2, 8);
+      if (plat.pulseFlash > 0.04) {
+        ctx.beginPath();
+        ctx.arc(orbX, orbY, 5 + (1 - plat.pulseFlash) * 14, 0, Math.PI * 2);
+        ctx.strokeStyle = this._withAlpha(color, plat.pulseFlash * 0.65);
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(orbX, orbY, 4.2 + plat.pulseFlash * 1.8, 0, Math.PI * 2);
+      ctx.fillStyle = plat.synced ? '#eafffb' : color;
       ctx.fill();
       ctx.restore();
 
-      // Metallic platform plate
-      ctx.fillStyle = '#0c1724';
-      ctx.strokeStyle = this._withAlpha(qualityColor, isActiveSide ? 0.92 : 0.32);
-      ctx.lineWidth = isActiveSide ? 2 : 1.2;
-      this._roundRect(ctx, px - platW * 0.5, py - platH * 0.5, platW, platH, 5);
+      // Platform metallic card body
+      ctx.fillStyle = isActive ? 'rgba(12, 26, 40, 0.92)' : 'rgba(8, 17, 28, 0.84)';
+      ctx.strokeStyle = this._withAlpha(color, plat.synced ? 0.95 : isActive ? 0.85 : 0.36);
+      ctx.lineWidth = isActive || plat.synced ? 2 : 1.2;
+      this._roundRect(ctx, px - platW * 0.5, py - platH * 0.5, platW, platH, 8);
       ctx.fill();
       ctx.stroke();
 
-      // Active illuminated strip
-      ctx.fillStyle = this._withAlpha(qualityColor, glow);
-      this._roundRect(ctx, px - platW * 0.36, py - 2, platW * 0.72, 4, 2);
+      // Re-draw cadence orb on top of card body so it reads cleanly
+      ctx.beginPath();
+      ctx.arc(orbX, orbY, 4 + plat.pulseFlash * 1.6, 0, Math.PI * 2);
+      ctx.fillStyle = plat.synced ? '#eafffb' : color;
       ctx.fill();
 
-      // Label above platform
-      ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      // Label & target tempo readout
+      const textX = px + side * -6;
       ctx.textAlign = 'center';
-      ctx.fillStyle = isActiveSide ? '#e8fbff' : 'rgba(142, 172, 188, 0.58)';
-      ctx.fillText(idx === 0 ? 'PLAT-A' : 'PLAT-B', px, py - 14);
+      ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx.fillStyle = isActive || plat.synced ? '#e8fbff' : 'rgba(162, 192, 208, 0.82)';
+      ctx.fillText(plat.label, textX, py - 7);
+
+      ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx.fillStyle = color;
+      ctx.fillText(`${plat.targetBpm} BPM`, textX, py + 7);
+
+      // Sync progress bar along bottom edge of platform
+      const barW = platW - 16;
+      const barX = px - barW * 0.5;
+      const barY = py + platH * 0.5 - 7;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+      this._roundRect(ctx, barX, barY, barW, 3.5, 2);
+      ctx.fill();
+
+      const fillPct = plat.synced ? 1 : plat.syncProgress;
+      if (fillPct > 0.01) {
+        ctx.fillStyle = color;
+        this._roundRect(ctx, barX, barY, Math.max(4, barW * fillPct), 3.5, 2);
+        ctx.fill();
+      }
+
+      // Status micro-tag above card
+      const statusText = plat.synced
+        ? 'SYNCED'
+        : isActive
+          ? plat.matchQuality === 'LOCKED'
+            ? 'HOLD...'
+            : 'TARGET'
+          : '';
+      if (statusText) {
+        ctx.font = '700 8px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.fillStyle = color;
+        ctx.textAlign = 'center';
+        ctx.fillText(statusText, px, py - platH * 0.5 - 5);
+      }
 
       ctx.restore();
     });

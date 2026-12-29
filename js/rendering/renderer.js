@@ -51,7 +51,7 @@ export class Renderer {
    * @param {import('../game/metronome.js').MetronomeMechanism} [metronome]
    * @param {import('../game/halfLifeSystem.js').HalfLifeSystem} [halfLifeSystem]
    */
-  render(state, level, beatPhase, metronome = null, halfLifeSystem = null) {
+  render(state, level, beatPhase, metronome = null, halfLifeSystem = null, platformSystem = null) {
     const metrics = this.canvasManager.getMetrics();
     const { ctx } = this.canvasManager;
     const { cx, cy, arenaRadius } = metrics;
@@ -74,12 +74,12 @@ export class Renderer {
     // Subtle ambient thermal tint haze (warm amber in EXPANSION, cool ice-blue in CONTRACTION)
     this._drawThermalAtmosphere(ctx, metrics, state);
 
-    // 2. Flanking resonance platforms driven by the calculated platform cadence
+    // 2. Flanking resonance platforms driven by their own target tempos
     if (
       halfLifeSystem &&
       (state.mode === GAME_STATES.PLAYING || state.mode === GAME_STATES.PAUSED)
     ) {
-      this.cadenceRenderer.renderPlatforms(ctx, metrics, halfLifeSystem, accent);
+      this.cadenceRenderer.renderPlatforms(ctx, metrics, halfLifeSystem, accent, platformSystem);
     }
 
     // 3. Session progress arc riding cleanly inside the outer containment track

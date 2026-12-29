@@ -13,6 +13,7 @@ import { GameEngine } from './game/engine.js';
 import { MetronomeMechanism } from './game/metronome.js';
 import { HalfLifeSystem } from './game/halfLifeSystem.js';
 import { TemperatureSystem } from './game/temperatureSystem.js';
+import { PlatformSystem } from './game/platformSystem.js';
 import { LevelManager } from './levels/levelManager.js';
 import { CanvasManager } from './rendering/canvasManager.js';
 import { EffectsManager } from './rendering/effects.js';
@@ -32,6 +33,7 @@ function bootstrap() {
   const metronome = new MetronomeMechanism(events);
   const halfLifeSystem = new HalfLifeSystem(events);
   const temperatureSystem = new TemperatureSystem(events);
+  const platformSystem = new PlatformSystem(events);
   const canvasManager = new CanvasManager(canvas);
   const effects = new EffectsManager();
   const renderer = new Renderer(canvasManager, effects);
@@ -45,8 +47,20 @@ function bootstrap() {
       const captured = metronome.handlePointerDown(x, y, pointerId);
       if (captured) {
         canvas.style.cursor = 'grabbing';
+        return true;
       }
-      return captured;
+      // Clicking a platform selects it as the active cadence target
+      const selected = platformSystem.handlePointerDown(x, y);
+      if (selected) {
+        halfLifeSystem.setTargetTempo(selected.targetBpm);
+        state.bpm = selected.targetBpm;
+        state.beatDuration = 60 / selected.targetBpm;
+        syncMetronomeState();
+        hud.sync(state);
+        hud.setStatus(`Targeting ${selected.label} (${selected.targetBpm} BPM) — slide weight to synchronize.`);
+        return true;
+      }
+      return false;
     },
     onPointerMove: (x, y, pointerId) => {
       if (state.mode !== GAME_STATES.PLAYING) {
@@ -80,6 +94,13 @@ function bootstrap() {
     applyLevelToState(state, level);
     halfLifeSystem.configureForLevel(level);
     temperatureSystem.configureForLevel(level);
+    platformSystem.configureForLevel(level);
+    const firstPlat = platformSystem.getActivePlatform();
+    if (firstPlat) {
+      halfLifeSystem.setTargetTempo(firstPlat.targetBpm);
+      state.bpm = firstPlat.targetBpm;
+      state.beatDuration = 60 / firstPlat.targetBpm;
+    }
     syncThermalState();
     metronome.reset();
     metronome.setLevelTarget(halfLifeSystem.targetCadenceBpm, { snapWeight: true });
@@ -364,6 +385,22 @@ function bootstrap() {
     hud.sync(state);
   });
 
+  events.on('platform:synced', ({ platform, syncedCount, totalCount }) => {
+    audio.playLock();
+    state.score += 150;
+    state.stability = Math.min(state.maxStability, state.stability + 8);
+    const nextPlat = platformSystem.getActivePlatform();
+    if (nextPlat && !nextPlat.synced) {
+      halfLifeSystem.setTargetTempo(nextPlat.targetBpm);
+      state.bpm = nextPlat.targetBpm;
+      state.beatDuration = 60 / nextPlat.targetBpm;
+    }
+    hud.sync(state);
+    hud.setStatus(
+      `${platform.label} synchronized! (${syncedCount}/${totalCount}) +150 pts`,
+    );
+  });
+
   events.on('level:complete', () => {
     stateManager.completeLevel('target-beats-reached');
   });
@@ -532,6 +569,10 @@ function bootstrap() {
 
         halfLifeSystem.setPrimaryWeightPosition(metronome.position);
         halfLifeSystem.update(dt, { isPlaying });
+        platformSystem.update(dt, {
+          effectiveBpm: metronome.getEffectiveBpm(),
+          isPlaying,
+        });
         syncMetronomeState();
 
         renderer.update(dt, currentState, beatPhase);
@@ -544,6 +585,7 @@ function bootstrap() {
         beatPhase,
         metronome,
         halfLifeSystem,
+        platformSystem,
       );
     },
   });
