@@ -145,6 +145,11 @@ export class Renderer {
     // 9. Timing judgement feedback clearly above the cyclotron core
     this._drawJudgement(ctx, cx, cy - arenaRadius * 0.96, state);
 
+    // 9b. Guided on-canvas instruction banner during Level 1 Tutorial Room
+    if (level.isTutorial && state.mode === GAME_STATES.PLAYING) {
+      this._drawTutorialBanner(ctx, metrics, state, platformSystem, accent);
+    }
+
     // 10. Optional developer telemetry overlay (press F3 or `)
     if (state.debugVisible) {
       this._drawDebugOverlay(ctx, metrics, state, level, beatPhase);
@@ -301,6 +306,53 @@ export class Renderer {
     ctx.fill();
     ctx.restore();
 
+    ctx.restore();
+  }
+
+  _drawTutorialBanner(ctx, metrics, state, platformSystem, accent) {
+    const syncedCount = platformSystem?.getSyncedCount?.() ?? 0;
+    const activePlat = platformSystem?.getActivePlatform?.();
+    const totalPlats = platformSystem?.platforms?.length ?? 2;
+
+    let stepTitle = 'STEP 1 / 3  ·  ADJUST WEIGHT';
+    let stepBody = 'Drag the bottom rail (or hold ← / →) to match the glowing target diamond.';
+
+    if (syncedCount === 0 && activePlat && state.resonanceLocked) {
+      stepTitle = `STEP 2 / 3  ·  SYNC ${activePlat.label} (${activePlat.targetBpm} BPM)`;
+      stepBody = 'Hold your weight locked on the tempo until the platform bar fills.';
+    } else if (syncedCount > 0 && syncedCount < totalPlats) {
+      stepTitle = `STEP 2 / 3  ·  SYNC NEXT PLATFORM (${syncedCount}/${totalPlats})`;
+      stepBody = activePlat
+        ? `Slide weight to ${activePlat.targetBpm} BPM to synchronize ${activePlat.label}.`
+        : 'All platforms synced!';
+    } else if (syncedCount >= totalPlats) {
+      stepTitle = 'STEP 3 / 3  ·  PULSE ON BEAT';
+      stepBody = 'Tap Space or Click when the sweeping beam crosses a dial marker.';
+    }
+
+    const { width } = metrics;
+    const boxW = Math.min(480, width - 36);
+    const boxH = 48;
+    const bx = (width - boxW) * 0.5;
+    const by = 14;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(6, 15, 24, 0.88)';
+    ctx.strokeStyle = this._withAlpha(accent, 0.55);
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.rect(bx, by, boxW, boxH);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    ctx.fillStyle = accent;
+    ctx.fillText(stepTitle, bx + boxW * 0.5, by + 18);
+
+    ctx.font = '12px "Segoe UI", system-ui, sans-serif';
+    ctx.fillStyle = '#e8f1f5';
+    ctx.fillText(stepBody, bx + boxW * 0.5, by + 36);
     ctx.restore();
   }
 

@@ -34,6 +34,13 @@ export class CollisionSystem {
    * @param {import('../levels/levelSchema.js').LevelDefinition} level
    */
   configureForLevel(level) {
+    // Keep the tutorial room calm and obstacle-free
+    if (level.isTutorial) {
+      this.obstacles = [];
+      this.reset();
+      return;
+    }
+
     const count = Math.max(2, Math.min(4, level.orbitCount || 2));
     this.obstacles = Array.from({ length: count }, (_, i) => ({
       id: `baffle-${i + 1}`,
