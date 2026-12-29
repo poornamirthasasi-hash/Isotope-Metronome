@@ -189,6 +189,7 @@ function bootstrap() {
     handlers: {
       [GAME_STATES.MAIN_MENU]: {
         onEnter: () => {
+          audio.stopMusic();
           effects.clear();
           hud.setOverlay(GAME_STATES.MAIN_MENU);
           hud.sync(state);
@@ -217,6 +218,7 @@ function bootstrap() {
       [GAME_STATES.PLAYING]: {
         onEnter: ({ prevState, meta }) => {
           audio.unlock();
+          audio.startMusic();
           // Load fresh level data when entering from menus/complete (RESTART already reset state)
           if (
             prevState === GAME_STATES.MAIN_MENU ||
@@ -238,6 +240,7 @@ function bootstrap() {
       },
       [GAME_STATES.PAUSED]: {
         onEnter: () => {
+          audio.stopMusic();
           hud.setOverlay(GAME_STATES.PAUSED);
           hud.sync(state);
           hud.setStatus('Session paused — press Esc to resume or R to restart.');
@@ -267,7 +270,14 @@ function bootstrap() {
   function toggleMute() {
     state.muted = !state.muted;
     audio.setMuted(state.muted);
-    if (!state.muted) audio.unlock();
+    if (state.muted) {
+      audio.stopMusic();
+    } else {
+      audio.unlock();
+      if (stateManager.current === GAME_STATES.PLAYING) {
+        audio.startMusic();
+      }
+    }
     hud.sync(state);
     hud.setStatus(state.muted ? 'Audio muted.' : 'Audio enabled.');
   }
@@ -427,7 +437,7 @@ function bootstrap() {
   });
 
   events.on('platform:synced', ({ platform, syncedCount, totalCount }) => {
-    audio.playLock();
+    audio.playSyncSuccess();
     state.score += 150;
     state.stability = Math.min(state.maxStability, state.stability + 8);
     effects.spawnRing({
@@ -616,6 +626,14 @@ function bootstrap() {
   document.getElementById('btn-gameover-menu')?.addEventListener('click', () =>
     stateManager.goToMainMenu('gameover-menu'),
   );
+
+  // Global UI button click sound effect
+  document.addEventListener('click', (event) => {
+    if (event.target?.closest?.('button')) {
+      audio.unlock();
+      audio.playButton();
+    }
+  });
 
   // Initialize subsystems
   canvasManager.attach();
