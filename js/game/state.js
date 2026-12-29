@@ -69,6 +69,8 @@ export function createInitialState() {
     // --- Session Progress ---
     /** @type {Record<string, number>} Best score keyed by levelId */
     bestScores: {},
+    /** Number of unlocked levels (Level 1 unlocked initially; completing it unlocks Level 2) */
+    unlockedLevels: 1,
 
     // --- Audio & Developer Flags ---
     muted: false,

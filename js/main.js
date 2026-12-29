@@ -169,6 +169,7 @@ function bootstrap() {
       state.levelIndex,
       state.bestScores,
       (index) => stateManager.startLevel(index, 'level-card-click'),
+      state.unlockedLevels,
     );
   }
 
@@ -416,6 +417,28 @@ function bootstrap() {
     audio.playLock();
     state.score += 150;
     state.stability = Math.min(state.maxStability, state.stability + 8);
+    effects.spawnRing({
+      x: platform.bounds.x + platform.bounds.w * 0.5,
+      y: platform.bounds.y + platform.bounds.h * 0.5,
+      startRadius: 10,
+      maxRadius: 72,
+      duration: 0.55,
+      color: '#59e3c6',
+      lineWidth: 2.5,
+    });
+
+    // Complete level objective & unlock the next level when all platforms are synchronized
+    if (syncedCount >= totalCount) {
+      const totalLevels = levelManager.getAllLevels().length;
+      if (state.levelIndex + 1 < totalLevels) {
+        state.unlockedLevels = Math.max(state.unlockedLevels, state.levelIndex + 2);
+      }
+      hud.sync(state);
+      hud.setStatus(`All ${totalCount} platforms synchronized! Level ${state.levelIndex + 2 <= totalLevels ? state.levelIndex + 2 + ' unlocked!' : 'complete!'}`);
+      stateManager.completeLevel('all-platforms-synced');
+      return;
+    }
+
     const nextPlat = platformSystem.getActivePlatform();
     if (nextPlat && !nextPlat.synced) {
       halfLifeSystem.setTargetTempo(nextPlat.targetBpm);
@@ -429,6 +452,17 @@ function bootstrap() {
   });
 
   events.on('level:complete', () => {
+    // Only auto-complete on targetBeats if all platforms are synced
+    const syncedCount = platformSystem.getSyncedCount();
+    const totalCount = platformSystem.platforms.length;
+    if (totalCount > 0 && syncedCount < totalCount) {
+      hud.setStatus(`Sync all platforms (${syncedCount}/${totalCount}) to complete the level.`);
+      return;
+    }
+    const totalLevels = levelManager.getAllLevels().length;
+    if (state.levelIndex + 1 < totalLevels) {
+      state.unlockedLevels = Math.max(state.unlockedLevels, state.levelIndex + 2);
+    }
     stateManager.completeLevel('target-beats-reached');
   });
 

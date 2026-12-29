@@ -303,6 +303,17 @@ select {
   box-shadow: 0 0 0 1px var(--level-accent, var(--accent-isotope)), 0 12px 28px rgba(0, 0, 0, 0.4);
 }
 
+.level-card.is-locked {
+  opacity: 0.48;
+  cursor: not-allowed;
+  filter: grayscale(0.45);
+}
+
+.level-card.is-locked:hover {
+  transform: none;
+  box-shadow: none;
+}
+
 .level-card-code {
   font-family: var(--font-mono);
   font-size: 0.68rem;

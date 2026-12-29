@@ -53,14 +53,16 @@ export class HudController {
    * @param {Record<string, number>} bestScores
    * @param {(index: number) => void} onSelectLevel
    */
-  populateLevelCards(levels, activeIndex, bestScores, onSelectLevel) {
+  populateLevelCards(levels, activeIndex, bestScores, onSelectLevel, unlockedLevels = levels.length) {
     if (!this.elLevelGrid) return;
     this.elLevelGrid.innerHTML = '';
 
     levels.forEach((level, index) => {
+      const isLocked = index >= unlockedLevels;
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = `level-card${index === activeIndex ? ' is-active' : ''}`;
+      card.disabled = isLocked;
+      card.className = `level-card${index === activeIndex ? ' is-active' : ''}${isLocked ? ' is-locked' : ''}`;
       card.style.setProperty('--level-accent', level.accentColor || '#59e3c6');
       card.setAttribute('role', 'listitem');
 
@@ -68,7 +70,9 @@ export class HudController {
 
       const code = document.createElement('span');
       code.className = 'level-card-code';
-      code.textContent = `Phase ${String(index + 1).padStart(2, '0')}`;
+      code.textContent = isLocked
+        ? `Phase ${String(index + 1).padStart(2, '0')} · LOCKED`
+        : `Phase ${String(index + 1).padStart(2, '0')}`;
 
       const title = document.createElement('h3');
       title.className = 'level-card-title';
@@ -76,19 +80,23 @@ export class HudController {
 
       const desc = document.createElement('p');
       desc.className = 'level-card-desc';
-      desc.textContent = level.description;
+      desc.textContent = isLocked
+        ? `Complete Phase ${String(index).padStart(2, '0')} to unlock.`
+        : level.description;
 
       const meta = document.createElement('div');
       meta.className = 'level-card-meta';
       meta.innerHTML = `
         <span>${level.bpm} BPM</span>
         <span>${level.beatsPerMeasure}/4</span>
-        <span>${level.targetBeats} beats</span>
+        <span>${level.platforms ? level.platforms.length : 2} platforms</span>
         <span>Best ${best}</span>
       `;
 
       card.append(code, title, desc, meta);
-      card.addEventListener('click', () => onSelectLevel(index));
+      if (!isLocked) {
+        card.addEventListener('click', () => onSelectLevel(index));
+      }
       this.elLevelGrid.appendChild(card);
     });
   }
