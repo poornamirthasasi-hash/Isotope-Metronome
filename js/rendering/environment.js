@@ -623,34 +623,52 @@ export class CyclotronEnvironment {
       inner: arenaRadius * 0.89,
     };
 
+    const trailSegments = 6;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
     for (const p of this._beamParticles) {
       const r = trackRadius[p.track];
       const dir = Math.sign(p.speed) || 1;
-      const tailStart = p.angle - dir * p.tailLength;
+      const segAngle = p.tailLength / trailSegments;
 
-      // Glowing arc tail
-      ctx.beginPath();
-      ctx.arc(
-        cx,
-        cy,
-        r,
-        dir > 0 ? tailStart : p.angle,
-        dir > 0 ? p.angle : tailStart,
-      );
-      ctx.strokeStyle = this._withAlpha(accent, 0.26 + pulse * 0.16);
-      ctx.lineWidth = p.size * 1.15;
-      ctx.lineCap = 'round';
-      ctx.stroke();
+      // Multi-segment decaying trail that smoothly fades and thins to zero
+      for (let s = 0; s < trailSegments; s += 1) {
+        const life = 1 - s / trailSegments;
+        const a0 = p.angle - dir * (s + 1) * segAngle;
+        const a1 = p.angle - dir * s * segAngle;
+        const start = dir > 0 ? a0 : a1;
+        const end = dir > 0 ? a1 : a0;
 
-      // Bright leading charge particle
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, start, end);
+        ctx.strokeStyle = this._withAlpha(accent, (0.04 + 0.28 * life * life) * (0.85 + pulse * 0.25));
+        ctx.lineWidth = Math.max(0.6, p.size * (0.3 + 0.9 * life));
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        // Subtle decaying spark dot at alternating trail nodes
+        if (s > 0 && s % 2 === 0 && life > 0.2) {
+          const sx = cx + Math.cos(a0) * r;
+          const sy = cy + Math.sin(a0) * r;
+          ctx.beginPath();
+          ctx.arc(sx, sy, Math.max(0.6, p.size * 0.45 * life), 0, Math.PI * 2);
+          ctx.fillStyle = this._withAlpha('#d8fbff', life * 0.28);
+          ctx.fill();
+        }
+      }
+
+      // Bright leading charge particle (soft halo + crisp core, kept subtle)
       const px = cx + Math.cos(p.angle) * r;
       const py = cy + Math.sin(p.angle) * r;
       ctx.beginPath();
-      ctx.arc(px, py, p.size + pulse * 0.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#efffff';
+      ctx.arc(px, py, p.size * 2.1, 0, Math.PI * 2);
+      ctx.fillStyle = this._withAlpha(accent, 0.14 + pulse * 0.08);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(px, py, p.size * 0.95 + pulse * 0.35, 0, Math.PI * 2);
+      ctx.fillStyle = this._withAlpha('#efffff', 0.86);
       ctx.fill();
     }
 
