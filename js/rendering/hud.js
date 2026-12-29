@@ -76,7 +76,10 @@ export class HudController {
     if (this.elPauseBtn) {
       this.elPauseBtn.disabled =
         state.mode !== GAME_STATES.PLAYING && state.mode !== GAME_STATES.PAUSED;
-      this.elPauseBtn.textContent = state.mode === GAME_STATES.PAUSED ? 'Resume' : 'Pause';
+      const pauseLabel = this.elPauseBtn.querySelector('span');
+      const nextText = state.mode === GAME_STATES.PAUSED ? 'Resume' : 'Pause';
+      if (pauseLabel) pauseLabel.textContent = nextText;
+      else this.elPauseBtn.textContent = nextText;
     }
     if (this.elMuteBtn && this.elMuteLabel) {
       this.elMuteBtn.setAttribute('aria-pressed', String(state.muted));

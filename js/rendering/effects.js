@@ -66,7 +66,15 @@ export class EffectsManager {
    */
   render(ctx) {
     ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
     for (const ring of this.rings) {
+      ctx.beginPath();
+      ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
+      ctx.strokeStyle = ring.color;
+      ctx.globalAlpha = Math.max(0, ring.alpha * 0.35);
+      ctx.lineWidth = ring.lineWidth * 3;
+      ctx.stroke();
+
       ctx.beginPath();
       ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
       ctx.strokeStyle = ring.color;

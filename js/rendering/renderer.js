@@ -1,18 +1,34 @@
 /**
  * Master Canvas Renderer
- * Draws the oscilloscope grid, isotope orbital rings, metronome hand, effects, and debug HUD.
+ * Coordinates the futuristic cyclotron laboratory environment, calibrated
+ * metronome core, progress ring, shockwave effects, judgement text, and debug HUD.
  */
 
 import { GAME_STATES, PALETTE } from '../game/config.js';
+import { CyclotronEnvironment } from './environment.js';
 
 export class Renderer {
   /**
    * @param {import('./canvasManager.js').CanvasManager} canvasManager
    * @param {import('./effects.js').EffectsManager} effects
+   * @param {CyclotronEnvironment} [environment]
    */
-  constructor(canvasManager, effects) {
+  constructor(canvasManager, effects, environment = new CyclotronEnvironment()) {
     this.canvasManager = canvasManager;
     this.effects = effects;
+    this.environment = environment;
+  }
+
+  /**
+   * Advance animated environment layers.
+   * @param {number} dt
+   * @param {object} state
+   * @param {number} beatPhase
+   */
+  update(dt, state, beatPhase) {
+    const pulse = Math.pow(1 - beatPhase, 3);
+    const activeBoost = state.mode === GAME_STATES.PLAYING ? 0.35 : 0;
+    this.environment.update(dt, activeBoost + pulse * 0.45);
   }
 
   /**
@@ -22,101 +38,38 @@ export class Renderer {
    * @param {number} beatPhase Normalized [0, 1) position within the current beat
    */
   render(state, level, beatPhase) {
-    const { ctx, width, height } = this.canvasManager;
-    const cx = width * 0.5;
-    const cy = height * 0.5;
-    const baseRadius = Math.min(width, height) * 0.25;
+    const metrics = this.canvasManager.getMetrics();
+    const { ctx } = this.canvasManager;
+    const { cx, cy, arenaRadius } = metrics;
     const accent = level.accentColor || PALETTE.isotope;
 
     this.canvasManager.clear(PALETTE.background);
 
-    this._drawAmbientGlow(ctx, cx, cy, baseRadius * 2.1, accent, beatPhase);
-    this._drawGrid(ctx, width, height);
-    this._drawOrbits(ctx, cx, cy, baseRadius, level.orbitCount || 2, state.elapsedTime, accent);
-    this._drawProgressRing(ctx, cx, cy, baseRadius + 28, state, accent);
-    this._drawMetronomeCore(ctx, cx, cy, baseRadius, beatPhase, state, level, accent);
+    // 1. Futuristic cyclotron laboratory chamber & glowing containment rings
+    this.environment.render(ctx, metrics, {
+      accent,
+      elapsedTime: state.elapsedTime,
+      beatPhase,
+      orbitCount: level.orbitCount || 2,
+      isPlaying: state.mode === GAME_STATES.PLAYING,
+    });
 
+    // 2. Session progress arc riding cleanly inside the outer containment track
+    this._drawProgressRing(ctx, cx, cy, arenaRadius * 1.02, state, accent);
+
+    // 3. Calibrated metronome dial, beam sweep, and glowing isotope nucleus
+    this._drawMetronomeCore(ctx, cx, cy, arenaRadius * 0.72, beatPhase, state, level, accent);
+
+    // 4. Expanding beat / player pulse shockwave rings
     this.effects.render(ctx);
 
-    this._drawJudgement(ctx, cx, cy + baseRadius + 64, state);
+    // 5. Timing judgement feedback below the stator housing
+    this._drawJudgement(ctx, cx, cy + arenaRadius * 1.62, state);
 
+    // 6. Optional developer telemetry overlay (press D)
     if (state.debugVisible) {
-      this._drawDebugOverlay(ctx, state, level, beatPhase);
+      this._drawDebugOverlay(ctx, metrics, state, level, beatPhase);
     }
-  }
-
-  _drawAmbientGlow(ctx, cx, cy, radius, accent, beatPhase) {
-    const pulse = Math.pow(1 - beatPhase, 3);
-    const gradient = ctx.createRadialGradient(cx, cy, 4, cx, cy, radius);
-    gradient.addColorStop(0, this._withAlpha(accent, 0.1 + pulse * 0.1));
-    gradient.addColorStop(0.5, this._withAlpha(accent, 0.03));
-    gradient.addColorStop(1, 'rgba(7, 11, 16, 0)');
-
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, this.canvasManager.width, this.canvasManager.height);
-  }
-
-  _drawGrid(ctx, width, height) {
-    const step = 40;
-    ctx.save();
-    ctx.lineWidth = 1;
-
-    ctx.beginPath();
-    for (let x = (width * 0.5) % step; x < width; x += step) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-    }
-    for (let y = (height * 0.5) % step; y < height; y += step) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-    }
-    ctx.strokeStyle = PALETTE.gridMinor;
-    ctx.stroke();
-
-    // Central axis crosshairs
-    ctx.beginPath();
-    ctx.moveTo(width * 0.5, 0);
-    ctx.lineTo(width * 0.5, height);
-    ctx.moveTo(0, height * 0.5);
-    ctx.lineTo(width, height * 0.5);
-    ctx.strokeStyle = PALETTE.gridMajor;
-    ctx.stroke();
-
-    ctx.restore();
-  }
-
-  _drawOrbits(ctx, cx, cy, baseRadius, orbitCount, elapsedTime, accent) {
-    ctx.save();
-    ctx.translate(cx, cy);
-
-    for (let i = 0; i < orbitCount; i += 1) {
-      const rx = baseRadius * (1.28 + i * 0.14);
-      const ry = baseRadius * (0.44 + i * 0.06);
-      const tilt = (i * Math.PI) / orbitCount + elapsedTime * 0.05;
-
-      ctx.save();
-      ctx.rotate(tilt);
-
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = this._withAlpha(accent, 0.14);
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      // Orbiting isotope electron node
-      const angle = elapsedTime * (0.55 + i * 0.22) * (i % 2 === 0 ? 1 : -1);
-      const ex = Math.cos(angle) * rx;
-      const ey = Math.sin(angle) * ry;
-
-      ctx.beginPath();
-      ctx.arc(ex, ey, 3.2, 0, Math.PI * 2);
-      ctx.fillStyle = this._withAlpha(accent, 0.72);
-      ctx.fill();
-
-      ctx.restore();
-    }
-
-    ctx.restore();
   }
 
   _drawProgressRing(ctx, cx, cy, radius, state, accent) {
@@ -131,6 +84,14 @@ export class Renderer {
     ctx.stroke();
 
     if (progress > 0) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+      ctx.strokeStyle = this._withAlpha(accent, 0.32);
+      ctx.lineWidth = 9;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
       ctx.beginPath();
       ctx.arc(cx, cy, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
       ctx.strokeStyle = accent;
@@ -141,74 +102,99 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawMetronomeCore(ctx, cx, cy, baseRadius, beatPhase, state, level, accent) {
+  _drawMetronomeCore(ctx, cx, cy, dialRadius, beatPhase, state, level, accent) {
     const pulse = Math.pow(1 - beatPhase, 3.5);
-    const coreRadius = 18 + pulse * 10;
+    const coreRadius = Math.max(12, dialRadius * 0.14) + pulse * (dialRadius * 0.065);
 
     ctx.save();
 
-    // Outer calibrated dial ring
+    // Inner calibrated timing track
     ctx.beginPath();
-    ctx.arc(cx, cy, baseRadius, 0, Math.PI * 2);
-    ctx.strokeStyle = this._withAlpha(accent, 0.32 + pulse * 0.28);
-    ctx.lineWidth = 2;
+    ctx.arc(cx, cy, dialRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = this._withAlpha(accent, 0.3 + pulse * 0.28);
+    ctx.lineWidth = 1.6;
     ctx.stroke();
 
-    // Beat division markers around the dial
+    // Beat division tick markers around the dial
     for (let i = 0; i < level.beatsPerMeasure; i += 1) {
       const markerAngle = -Math.PI / 2 + (i / level.beatsPerMeasure) * Math.PI * 2;
       const isActive = state.mode === GAME_STATES.PLAYING && i === state.beatIndex;
-      const inner = baseRadius - (i === 0 ? 14 : 9);
-      const outer = baseRadius + (i === 0 ? 10 : 6);
+      const inner = dialRadius - (i === 0 ? 12 : 8);
+      const outer = dialRadius + (i === 0 ? 10 : 6);
 
       ctx.beginPath();
       ctx.moveTo(cx + Math.cos(markerAngle) * inner, cy + Math.sin(markerAngle) * inner);
       ctx.lineTo(cx + Math.cos(markerAngle) * outer, cy + Math.sin(markerAngle) * outer);
-      ctx.strokeStyle = isActive ? '#ffffff' : this._withAlpha(accent, i === 0 ? 0.9 : 0.45);
+      ctx.strokeStyle = isActive ? '#ffffff' : this._withAlpha(accent, i === 0 ? 0.92 : 0.45);
       ctx.lineWidth = i === 0 ? 3 : 2;
       ctx.stroke();
     }
 
-    // Sweeping metronome hand synced to the current measure
+    // Sweeping metronome phase beam with soft trailing wedge
     const measureProgress =
       ((state.beatIndex + beatPhase) / level.beatsPerMeasure) % 1;
     const handAngle = -Math.PI / 2 + measureProgress * Math.PI * 2;
+    const trailSpan = 0.52;
 
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, dialRadius, handAngle - trailSpan, handAngle);
+    ctx.closePath();
+    const wedgeGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, dialRadius);
+    wedgeGrad.addColorStop(0, this._withAlpha(accent, 0.04));
+    wedgeGrad.addColorStop(1, this._withAlpha(accent, 0.16 + pulse * 0.08));
+    ctx.fillStyle = wedgeGrad;
+    ctx.fill();
+
+    // Crisp luminous hand beam
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     ctx.lineTo(
-      cx + Math.cos(handAngle) * (baseRadius - 6),
-      cy + Math.sin(handAngle) * (baseRadius - 6),
+      cx + Math.cos(handAngle) * dialRadius,
+      cy + Math.sin(handAngle) * dialRadius,
     );
     ctx.strokeStyle = this._withAlpha(accent, 0.85);
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2.4;
     ctx.stroke();
 
-    // Hand tip node
+    // Hand tip glowing orb
+    const tipX = cx + Math.cos(handAngle) * dialRadius;
+    const tipY = cy + Math.sin(handAngle) * dialRadius;
     ctx.beginPath();
-    ctx.arc(
-      cx + Math.cos(handAngle) * baseRadius,
-      cy + Math.sin(handAngle) * baseRadius,
-      5,
-      0,
-      Math.PI * 2,
-    );
-    ctx.fillStyle = '#e8f1f5';
+    ctx.arc(tipX, tipY, 7 + pulse * 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = this._withAlpha(accent, 0.35);
     ctx.fill();
 
-    // Central isotope nucleus
+    ctx.beginPath();
+    ctx.arc(tipX, tipY, 4, 0, Math.PI * 2);
+    ctx.fillStyle = '#f2fdff';
+    ctx.fill();
+
+    // Central isotope core halo + nucleus
+    const haloGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, coreRadius * 2.1);
+    haloGrad.addColorStop(0, this._withAlpha(accent, 0.42 + pulse * 0.25));
+    haloGrad.addColorStop(0.55, this._withAlpha(accent, 0.1));
+    haloGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.beginPath();
+    ctx.arc(cx, cy, coreRadius * 2.1, 0, Math.PI * 2);
+    ctx.fillStyle = haloGrad;
+    ctx.fill();
+
     ctx.beginPath();
     ctx.arc(cx, cy, coreRadius, 0, Math.PI * 2);
-    ctx.fillStyle = this._withAlpha(accent, 0.22 + pulse * 0.35);
+    ctx.fillStyle = this._withAlpha(accent, 0.22 + pulse * 0.3);
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = accent;
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(cx, cy, 5, 0, Math.PI * 2);
-    ctx.fillStyle = '#e8f1f5';
+    ctx.arc(cx, cy, Math.max(4, coreRadius * 0.24), 0, Math.PI * 2);
+    ctx.fillStyle = '#f2fdff';
     ctx.fill();
+    ctx.restore();
 
     ctx.restore();
   }
@@ -234,20 +220,25 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawDebugOverlay(ctx, state, level, beatPhase) {
+  _drawDebugOverlay(ctx, metrics, state, level, beatPhase) {
     const lines = [
       `FPS: ${state.fps}`,
+      `CANVAS: ${metrics.width}x${metrics.height} @ ${metrics.dpr}x`,
+      `SCALE: ${metrics.scale.toFixed(2)} | RADIUS: ${metrics.arenaRadius.toFixed(0)}px`,
       `STATE: ${state.mode}`,
       `LEVEL: ${level.id} (${level.bpm} BPM, ${level.beatsPerMeasure}/4)`,
       `BEAT: ${state.totalBeats}/${state.targetBeats} (phase ${beatPhase.toFixed(2)})`,
       `COMBO: ${state.combo}`,
     ];
 
+    const panelW = 310;
+    const panelH = 20 + lines.length * 16;
+
     ctx.save();
-    ctx.fillStyle = 'rgba(7, 11, 16, 0.78)';
-    ctx.fillRect(14, 14, 290, 20 + lines.length * 16);
+    ctx.fillStyle = 'rgba(5, 10, 18, 0.84)';
+    ctx.fillRect(14, 14, panelW, panelH);
     ctx.strokeStyle = PALETTE.gridMajor;
-    ctx.strokeRect(14, 14, 290, 20 + lines.length * 16);
+    ctx.strokeRect(14, 14, panelW, panelH);
 
     ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
     ctx.fillStyle = PALETTE.isotope;
@@ -263,6 +254,6 @@ export class Renderer {
     const r = parseInt(clean.slice(0, 2), 16);
     const g = parseInt(clean.slice(2, 4), 16);
     const b = parseInt(clean.slice(4, 6), 16);
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, alpha))})`;
   }
 }

@@ -25,6 +25,7 @@ export class GameEngine {
     this._fpsTimer = 0;
 
     this._loop = this._loop.bind(this);
+    this._onVisibilityChange = this._onVisibilityChange.bind(this);
   }
 
   /**
@@ -32,6 +33,7 @@ export class GameEngine {
    */
   start() {
     if (this._rafId !== null) return;
+    document.addEventListener('visibilitychange', this._onVisibilityChange);
     this._lastTimestamp = performance.now();
     this._rafId = requestAnimationFrame(this._loop);
   }
@@ -40,9 +42,19 @@ export class GameEngine {
    * Stop the animation loop.
    */
   stop() {
+    document.removeEventListener('visibilitychange', this._onVisibilityChange);
     if (this._rafId !== null) {
       cancelAnimationFrame(this._rafId);
       this._rafId = null;
+    }
+  }
+
+  /**
+   * Reset delta clock when returning to a hidden tab to prevent visual jumps.
+   */
+  _onVisibilityChange() {
+    if (!document.hidden) {
+      this._lastTimestamp = performance.now();
     }
   }
 
@@ -62,11 +74,11 @@ export class GameEngine {
       this._updateMetronome(dt);
     }
 
+    const beatPhase = this._computeBeatPhase();
     if (this.onUpdate) {
-      this.onUpdate(dt, this.state);
+      this.onUpdate(dt, this.state, beatPhase);
     }
 
-    const beatPhase = this._computeBeatPhase();
     if (this.onRender) {
       this.onRender(this.state, beatPhase);
     }

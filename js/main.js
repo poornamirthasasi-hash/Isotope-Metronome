@@ -116,11 +116,12 @@ function bootstrap() {
     state.lastJudgementTime = state.elapsedTime;
 
     audio.playFeedback(judgement);
+    const { cx, cy, arenaRadius } = canvasManager.getMetrics();
     effects.spawnRing({
-      x: canvasManager.width * 0.5,
-      y: canvasManager.height * 0.5,
-      startRadius: 24,
-      maxRadius: Math.min(canvasManager.width, canvasManager.height) * 0.28,
+      x: cx,
+      y: cy,
+      startRadius: arenaRadius * 0.16,
+      maxRadius: arenaRadius * 1.18,
       duration: 0.45,
       color,
       lineWidth: judgement === 'PERFECT' ? 3 : 2,
@@ -133,14 +134,15 @@ function bootstrap() {
   events.on('metronome:beat', ({ isAccent }) => {
     audio.playTick(isAccent);
     const level = levelManager.getCurrentLevel();
+    const { cx, cy, arenaRadius } = canvasManager.getMetrics();
     effects.spawnRing({
-      x: canvasManager.width * 0.5,
-      y: canvasManager.height * 0.5,
-      startRadius: Math.min(canvasManager.width, canvasManager.height) * 0.25,
-      maxRadius: Math.min(canvasManager.width, canvasManager.height) * 0.34,
-      duration: 0.6,
-      color: isAccent ? '#e8f1f5' : level.accentColor,
-      lineWidth: isAccent ? 2.5 : 1.5,
+      x: cx,
+      y: cy,
+      startRadius: arenaRadius * 0.89,
+      maxRadius: arenaRadius * 1.48,
+      duration: 0.62,
+      color: isAccent ? '#e8fbff' : level.accentColor,
+      lineWidth: isAccent ? 2.5 : 1.6,
     });
     hud.sync(state);
   });
@@ -189,7 +191,12 @@ function bootstrap() {
   const engine = new GameEngine({
     state,
     events,
-    onUpdate: (dt) => effects.update(dt),
+    onUpdate: (dt, currentState, beatPhase) => {
+      effects.update(dt);
+      if (currentState.mode !== GAME_STATES.PAUSED) {
+        renderer.update(dt, currentState, beatPhase);
+      }
+    },
     onRender: (currentState, beatPhase) => {
       renderer.render(currentState, levelManager.getCurrentLevel(), beatPhase);
     },
