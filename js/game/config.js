@@ -1,13 +1,61 @@
 /**
  * G1367: Isotope Metronome — Global Configuration
- * Centralizes constants, state enums, timing defaults, and palette tokens.
+ * Centralizes state enums, allowed transitions, timing/stability rules, and palette tokens.
  */
 
 export const GAME_STATES = Object.freeze({
-  TITLE: 'TITLE',
+  MAIN_MENU: 'MAIN_MENU',
+  LEVEL_SELECT: 'LEVEL_SELECT',
   PLAYING: 'PLAYING',
   PAUSED: 'PAUSED',
   LEVEL_COMPLETE: 'LEVEL_COMPLETE',
+  GAME_OVER: 'GAME_OVER',
+  RESTART: 'RESTART',
+});
+
+/**
+ * Valid finite state machine transitions.
+ * Prevents unexpected jumps between screens and keeps flow predictable.
+ */
+export const STATE_TRANSITIONS = Object.freeze({
+  [GAME_STATES.MAIN_MENU]: [
+    GAME_STATES.LEVEL_SELECT,
+    GAME_STATES.PLAYING,
+    GAME_STATES.RESTART,
+  ],
+  [GAME_STATES.LEVEL_SELECT]: [
+    GAME_STATES.MAIN_MENU,
+    GAME_STATES.PLAYING,
+    GAME_STATES.RESTART,
+  ],
+  [GAME_STATES.PLAYING]: [
+    GAME_STATES.PAUSED,
+    GAME_STATES.LEVEL_COMPLETE,
+    GAME_STATES.GAME_OVER,
+    GAME_STATES.RESTART,
+    GAME_STATES.MAIN_MENU,
+  ],
+  [GAME_STATES.PAUSED]: [
+    GAME_STATES.PLAYING,
+    GAME_STATES.RESTART,
+    GAME_STATES.LEVEL_SELECT,
+    GAME_STATES.MAIN_MENU,
+  ],
+  [GAME_STATES.LEVEL_COMPLETE]: [
+    GAME_STATES.PLAYING,
+    GAME_STATES.RESTART,
+    GAME_STATES.LEVEL_SELECT,
+    GAME_STATES.MAIN_MENU,
+  ],
+  [GAME_STATES.GAME_OVER]: [
+    GAME_STATES.RESTART,
+    GAME_STATES.LEVEL_SELECT,
+    GAME_STATES.MAIN_MENU,
+  ],
+  [GAME_STATES.RESTART]: [
+    GAME_STATES.PLAYING,
+    GAME_STATES.MAIN_MENU,
+  ],
 });
 
 export const TIMING = Object.freeze({
@@ -17,9 +65,20 @@ export const TIMING = Object.freeze({
   DEFAULT_BPM: 100,
   /** Default beats per measure (time signature numerator). */
   DEFAULT_BEATS_PER_MEASURE: 4,
-  /** Tolerance windows (fraction of a beat period) for starter pulse accuracy feedback. */
+  /** Tolerance windows (fraction of a beat period) for pulse accuracy feedback. */
   PERFECT_WINDOW_RATIO: 0.12,
   GOOD_WINDOW_RATIO: 0.25,
+});
+
+export const STABILITY = Object.freeze({
+  /** Starting and maximum cyclotron containment stability (%). */
+  MAX: 100,
+  /** Stability lost on an off-beat DRIFT pulse. */
+  DRIFT_PENALTY: 25,
+  /** Stability recovered on a PERFECT pulse. */
+  PERFECT_RESTORE: 6,
+  /** Stability recovered on a GOOD pulse. */
+  GOOD_RESTORE: 2,
 });
 
 export const PALETTE = Object.freeze({

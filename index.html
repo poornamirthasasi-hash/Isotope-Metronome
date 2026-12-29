@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="G1367: Isotope Metronome — a precision rhythm and timing foundation built with HTML5, CSS3, and JavaScript." />
+  <meta name="description" content="G1367: Isotope Metronome — a precision rhythm and timing game set inside a futuristic cyclotron laboratory." />
   <meta name="theme-color" content="#0a0e14" />
   <title>G1367: Isotope Metronome</title>
   <link rel="stylesheet" href="./css/styles.css" />
@@ -24,7 +24,7 @@
         </div>
         <div class="metric-item">
           <span class="metric-label">Tempo</span>
-          <span id="hud-bpm" class="metric-value">100 BPM</span>
+          <span id="hud-bpm" class="metric-value">96 BPM</span>
         </div>
         <div class="metric-item">
           <span class="metric-label">Score</span>
@@ -33,6 +33,10 @@
         <div class="metric-item">
           <span class="metric-label">Beat</span>
           <span id="hud-beat" class="metric-value">1 / 4</span>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label">Stability</span>
+          <span id="hud-stability" class="metric-value stability-ok">100%</span>
         </div>
       </div>
 
@@ -48,34 +52,47 @@
 
     <!-- Main Canvas Stage -->
     <main class="game-stage" aria-label="Game canvas area">
-      <canvas id="game-canvas" width="1280" height="720" aria-label="G1367 Isotope Metronome viewport">
+      <canvas id="game-canvas" width="1280" height="720" aria-label="G1367 Isotope Metronome cyclotron viewport">
         Your browser does not support HTML5 Canvas.
       </canvas>
 
-      <!-- Title Overlay -->
-      <section id="overlay-title" class="overlay is-visible" role="dialog" aria-labelledby="title-heading">
+      <!-- Main Menu Overlay -->
+      <section id="overlay-menu" class="overlay is-visible" role="dialog" aria-labelledby="menu-heading">
         <div class="overlay-card">
-          <p class="eyebrow">G1367 // Precision Timing Module</p>
-          <h1 id="title-heading" class="overlay-title">Isotope Metronome</h1>
+          <p class="eyebrow">G1367 // Cyclotron Timing Chamber</p>
+          <h1 id="menu-heading" class="overlay-title">Isotope Metronome</h1>
           <p class="overlay-subtitle">
-            Clean HTML5, CSS3, and modular ES6 JavaScript foundation ready for gameplay mechanics, levels, and custom audio-visual rendering.
+            Stabilize the containment rings by pulsing in sync with the cyclotron beat. Four off-beat drifts risk a containment breach.
           </p>
 
-          <div class="level-picker" aria-label="Select starting level">
-            <label for="level-select" class="metric-label">Starting Level</label>
-            <select id="level-select" class="select-input"></select>
-          </div>
-
-          <div class="overlay-actions">
-            <button id="btn-start" class="btn btn-primary" type="button">Launch Session</button>
+          <div class="overlay-actions overlay-actions-stack">
+            <button id="btn-start" class="btn btn-primary" type="button">Play</button>
+            <button id="btn-level-select" class="btn btn-secondary" type="button">Level Selection</button>
           </div>
 
           <p class="control-hints">
             <span><kbd>Space</kbd> / <kbd>Click</kbd> Pulse</span>
+            <span><kbd>L</kbd> Levels</span>
             <span><kbd>Esc</kbd> Pause</span>
+            <span><kbd>R</kbd> Restart</span>
             <span><kbd>M</kbd> Audio</span>
             <span><kbd>D</kbd> Debug</span>
           </p>
+        </div>
+      </section>
+
+      <!-- Level Selection Overlay -->
+      <section id="overlay-levels" class="overlay" role="dialog" aria-modal="true" aria-labelledby="levels-heading" hidden>
+        <div class="overlay-card overlay-card-wide">
+          <p class="eyebrow">Select Isotope Phase</p>
+          <h2 id="levels-heading" class="overlay-title">Level Selection</h2>
+          <p class="overlay-subtitle">Choose a cyclotron calibration sequence to begin.</p>
+
+          <div id="level-grid" class="level-grid" role="list" aria-label="Available levels"></div>
+
+          <div class="overlay-actions">
+            <button id="btn-levels-back" class="btn btn-ghost" type="button">Back to Main Menu</button>
+          </div>
         </div>
       </section>
 
@@ -87,21 +104,43 @@
           <div class="overlay-actions overlay-actions-stack">
             <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
             <button id="btn-restart" class="btn btn-secondary" type="button">Restart Level</button>
-            <button id="btn-menu" class="btn btn-ghost" type="button">Return to Title</button>
+            <button id="btn-pause-levels" class="btn btn-secondary" type="button">Level Selection</button>
+            <button id="btn-menu" class="btn btn-ghost" type="button">Main Menu</button>
           </div>
         </div>
       </section>
 
-      <!-- Level Complete / Summary Overlay -->
+      <!-- Level Complete Overlay -->
       <section id="overlay-complete" class="overlay" role="dialog" aria-modal="true" aria-labelledby="complete-heading" hidden>
         <div class="overlay-card overlay-card-compact">
           <p class="eyebrow">Cycle Stabilized</p>
           <h2 id="complete-heading" class="overlay-title">Level Complete</h2>
           <p id="complete-summary" class="overlay-subtitle">Ready for the next isotope phase.</p>
+
+          <div id="complete-stats" class="stat-grid" aria-label="Level completion metrics"></div>
+
           <div class="overlay-actions overlay-actions-stack">
             <button id="btn-next-level" class="btn btn-primary" type="button">Next Level</button>
-            <button id="btn-replay" class="btn btn-secondary" type="button">Replay</button>
-            <button id="btn-complete-menu" class="btn btn-ghost" type="button">Return to Title</button>
+            <button id="btn-replay" class="btn btn-secondary" type="button">Restart Level</button>
+            <button id="btn-complete-levels" class="btn btn-secondary" type="button">Level Selection</button>
+            <button id="btn-complete-menu" class="btn btn-ghost" type="button">Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="overlay-gameover" class="overlay" role="dialog" aria-modal="true" aria-labelledby="gameover-heading" hidden>
+        <div class="overlay-card overlay-card-compact overlay-card-alert">
+          <p class="eyebrow eyebrow-alert">Containment Breach</p>
+          <h2 id="gameover-heading" class="overlay-title">Game Over</h2>
+          <p id="gameover-summary" class="overlay-subtitle">Containment stability dropped to zero.</p>
+
+          <div id="gameover-stats" class="stat-grid" aria-label="Game over summary metrics"></div>
+
+          <div class="overlay-actions overlay-actions-stack">
+            <button id="btn-gameover-restart" class="btn btn-primary btn-alert" type="button">Restart Level</button>
+            <button id="btn-gameover-levels" class="btn btn-secondary" type="button">Level Selection</button>
+            <button id="btn-gameover-menu" class="btn btn-ghost" type="button">Main Menu</button>
           </div>
         </div>
       </section>
@@ -109,8 +148,8 @@
 
     <!-- Footer Status Strip -->
     <footer class="status-footer">
-      <span id="status-message">Ready — press Launch Session or Space to begin.</span>
-      <span id="status-state" class="status-pill">TITLE</span>
+      <span id="status-message">Ready — select Play or open Level Selection.</span>
+      <span id="status-state" class="status-pill">MAIN_MENU</span>
     </footer>
   </div>
 

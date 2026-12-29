@@ -1,11 +1,12 @@
 /**
  * G1367: Isotope Metronome — Application Entry Point
- * Bootstraps core logic, levels, audio, input, rendering, and HUD modules.
+ * Bootstraps core logic, StateManager FSM, levels, audio, input, rendering, and HUD.
  */
 
-import { GAME_STATES, TIMING } from './game/config.js';
+import { GAME_STATES, STABILITY, TIMING } from './game/config.js';
 import { EventBus } from './game/events.js';
-import { createInitialState, applyLevelToState } from './game/state.js';
+import { createInitialState, applyLevelToState, resetSessionMetrics } from './game/state.js';
+import { StateManager } from './game/stateManager.js';
 import { AudioEngine } from './game/audio.js';
 import { InputHandler } from './game/input.js';
 import { GameEngine } from './game/engine.js';
@@ -31,8 +32,6 @@ function bootstrap() {
   const renderer = new Renderer(canvasManager, effects);
   const hud = new HudController();
 
-  hud.populateLevels(levelManager.getAllLevels());
-
   function loadLevel(index) {
     const level = levelManager.loadByIndex(index);
     state.levelIndex = levelManager.currentIndex;
@@ -42,36 +41,103 @@ function bootstrap() {
     return level;
   }
 
-  function startSession(levelIndex = hud.getSelectedLevelIndex()) {
-    audio.unlock();
-    const level = loadLevel(levelIndex);
-    state.mode = GAME_STATES.PLAYING;
-    hud.setOverlay(state.mode);
-    hud.sync(state);
-    hud.setStatus(`Active: ${level.name} — tap Space or Click in time with the pulse.`);
+  function refreshLevelCards() {
+    hud.populateLevelCards(
+      levelManager.getAllLevels(),
+      state.levelIndex,
+      state.bestScores,
+      (index) => stateManager.startLevel(index, 'level-card-click'),
+    );
   }
 
-  function togglePause() {
-    if (state.mode === GAME_STATES.PLAYING) {
-      state.mode = GAME_STATES.PAUSED;
-      hud.setOverlay(state.mode);
-      hud.sync(state);
-      hud.setStatus('Session paused.');
-    } else if (state.mode === GAME_STATES.PAUSED) {
-      state.mode = GAME_STATES.PLAYING;
-      hud.setOverlay(state.mode);
-      hud.sync(state);
-      hud.setStatus(`Resumed: ${state.levelName}`);
+  function saveBestScore() {
+    const prevBest = state.bestScores[state.levelId] ?? 0;
+    if (state.score > prevBest) {
+      state.bestScores[state.levelId] = state.score;
     }
   }
 
-  function returnToTitle() {
-    state.mode = GAME_STATES.TITLE;
-    effects.clear();
-    hud.setOverlay(state.mode);
-    hud.sync(state);
-    hud.setStatus('Ready — press Launch Session or Space to begin.');
-  }
+  // Centralized State Machine lifecycle handlers
+  const stateManager = new StateManager({
+    state,
+    events,
+    handlers: {
+      [GAME_STATES.MAIN_MENU]: {
+        onEnter: () => {
+          effects.clear();
+          hud.setOverlay(GAME_STATES.MAIN_MENU);
+          hud.sync(state);
+          hud.setStatus('Main Menu — press Play or open Level Selection.');
+        },
+      },
+      [GAME_STATES.LEVEL_SELECT]: {
+        onEnter: () => {
+          refreshLevelCards();
+          hud.setOverlay(GAME_STATES.LEVEL_SELECT);
+          hud.sync(state);
+          hud.setStatus('Level Selection — pick an isotope calibration phase.');
+        },
+      },
+      [GAME_STATES.RESTART]: {
+        onEnter: ({ meta }) => {
+          const targetIndex =
+            typeof meta.levelIndex === 'number' ? meta.levelIndex : state.levelIndex;
+          const level = loadLevel(targetIndex);
+          resetSessionMetrics(state);
+          hud.setOverlay(GAME_STATES.RESTART);
+          hud.sync(state);
+          hud.setStatus(`Restarting ${level.name}...`);
+        },
+      },
+      [GAME_STATES.PLAYING]: {
+        onEnter: ({ prevState, meta }) => {
+          audio.unlock();
+          // Load fresh level data when entering from menus/complete (RESTART already reset state)
+          if (
+            prevState === GAME_STATES.MAIN_MENU ||
+            prevState === GAME_STATES.LEVEL_SELECT ||
+            prevState === GAME_STATES.LEVEL_COMPLETE
+          ) {
+            const targetIndex =
+              typeof meta.levelIndex === 'number' ? meta.levelIndex : state.levelIndex;
+            loadLevel(targetIndex);
+          }
+          hud.setOverlay(GAME_STATES.PLAYING);
+          hud.sync(state);
+          hud.setStatus(
+            prevState === GAME_STATES.PAUSED
+              ? `Resumed: ${state.levelName}`
+              : `Active: ${state.levelName} — tap Space or Click in time with the pulse.`,
+          );
+        },
+      },
+      [GAME_STATES.PAUSED]: {
+        onEnter: () => {
+          hud.setOverlay(GAME_STATES.PAUSED);
+          hud.sync(state);
+          hud.setStatus('Session paused — press Esc to resume or R to restart.');
+        },
+      },
+      [GAME_STATES.LEVEL_COMPLETE]: {
+        onEnter: () => {
+          saveBestScore();
+          hud.renderCompleteSummary(state);
+          hud.setOverlay(GAME_STATES.LEVEL_COMPLETE);
+          hud.sync(state);
+          hud.setStatus(`Cycle stabilized — ${state.levelName} complete!`);
+        },
+      },
+      [GAME_STATES.GAME_OVER]: {
+        onEnter: () => {
+          saveBestScore();
+          hud.renderGameOverSummary(state);
+          hud.setOverlay(GAME_STATES.GAME_OVER);
+          hud.sync(state);
+          hud.setStatus('Containment breach — press Restart Level or R to retry.');
+        },
+      },
+    },
+  });
 
   function toggleMute() {
     state.muted = !state.muted;
@@ -84,11 +150,15 @@ function bootstrap() {
   function handlePulseInput() {
     audio.unlock();
 
-    if (state.mode === GAME_STATES.TITLE) {
-      startSession();
+    if (stateManager.current === GAME_STATES.MAIN_MENU) {
+      stateManager.startLevel(state.levelIndex, 'pulse-start');
       return;
     }
-    if (state.mode !== GAME_STATES.PLAYING) return;
+    if (stateManager.current === GAME_STATES.GAME_OVER) {
+      stateManager.restartLevel(state.levelIndex, 'pulse-retry');
+      return;
+    }
+    if (stateManager.current !== GAME_STATES.PLAYING) return;
 
     const phase = (state.beatAccumulator / state.beatDuration) % 1;
     const distanceToBeat = Math.min(phase, 1 - phase);
@@ -101,14 +171,24 @@ function bootstrap() {
       judgement = 'PERFECT';
       points = 100;
       color = '#59e3c6';
+      state.perfectHits += 1;
       state.combo += 1;
+      state.stability = Math.min(state.maxStability, state.stability + STABILITY.PERFECT_RESTORE);
     } else if (distanceToBeat <= TIMING.GOOD_WINDOW_RATIO) {
       judgement = 'GOOD';
       points = 50;
       color = '#f5b951';
+      state.goodHits += 1;
       state.combo += 1;
+      state.stability = Math.min(state.maxStability, state.stability + STABILITY.GOOD_RESTORE);
     } else {
+      state.driftHits += 1;
       state.combo = 0;
+      state.stability = Math.max(0, state.stability - STABILITY.DRIFT_PENALTY);
+    }
+
+    if (state.combo > state.maxCombo) {
+      state.maxCombo = state.combo;
     }
 
     state.score += points;
@@ -127,11 +207,19 @@ function bootstrap() {
       lineWidth: judgement === 'PERFECT' ? 3 : 2,
     });
 
+    if (state.stability <= 0) {
+      stateManager.triggerGameOver(
+        `Containment lost on beat ${state.totalBeats + 1} after ${state.driftHits} drift pulses.`,
+      );
+      return;
+    }
+
     hud.sync(state);
   }
 
-  // Event bus subscriptions
+  // Engine & input event subscriptions
   events.on('metronome:beat', ({ isAccent }) => {
+    if (stateManager.current !== GAME_STATES.PLAYING) return;
     audio.playTick(isAccent);
     const level = levelManager.getCurrentLevel();
     const { cx, cy, arenaRadius } = canvasManager.getMetrics();
@@ -147,46 +235,114 @@ function bootstrap() {
     hud.sync(state);
   });
 
-  events.on('level:complete', ({ levelName, score }) => {
-    state.mode = GAME_STATES.LEVEL_COMPLETE;
-    hud.setCompleteSummary(`Completed "${levelName}" with a calibration score of ${score}.`);
-    hud.setOverlay(state.mode);
-    hud.sync(state);
-    hud.setStatus(`Cycle stabilized — ${levelName} complete.`);
+  events.on('level:complete', () => {
+    stateManager.completeLevel('target-beats-reached');
   });
 
   events.on('input:pulse', handlePulseInput);
-  events.on('input:pause', togglePause);
-  events.on('input:mute', toggleMute);
-  events.on('input:restart', () => {
-    if (state.mode === GAME_STATES.PLAYING || state.mode === GAME_STATES.PAUSED) {
-      startSession(state.levelIndex);
+
+  events.on('input:confirm', () => {
+    if (stateManager.current === GAME_STATES.MAIN_MENU) {
+      stateManager.startLevel(state.levelIndex, 'enter-start');
+    } else if (stateManager.current === GAME_STATES.LEVEL_COMPLETE) {
+      const nextIndex = (state.levelIndex + 1) % levelManager.getAllLevels().length;
+      stateManager.startLevel(nextIndex, 'enter-next-level');
+    } else if (stateManager.current === GAME_STATES.GAME_OVER) {
+      stateManager.restartLevel(state.levelIndex, 'enter-retry');
     }
   });
+
+  events.on('input:levels', () => {
+    if (
+      stateManager.current === GAME_STATES.MAIN_MENU ||
+      stateManager.current === GAME_STATES.PAUSED ||
+      stateManager.current === GAME_STATES.LEVEL_COMPLETE ||
+      stateManager.current === GAME_STATES.GAME_OVER
+    ) {
+      stateManager.goToLevelSelect('shortcut-key-l');
+    }
+  });
+
+  events.on('input:pause', () => {
+    if (stateManager.current === GAME_STATES.LEVEL_SELECT) {
+      stateManager.goToMainMenu('esc-from-levels');
+    } else {
+      stateManager.togglePause();
+    }
+  });
+
+  events.on('input:mute', toggleMute);
+
+  events.on('input:restart', () => {
+    if (
+      stateManager.current === GAME_STATES.PLAYING ||
+      stateManager.current === GAME_STATES.PAUSED ||
+      stateManager.current === GAME_STATES.LEVEL_COMPLETE ||
+      stateManager.current === GAME_STATES.GAME_OVER
+    ) {
+      stateManager.restartLevel(state.levelIndex, 'shortcut-key-r');
+    }
+  });
+
   events.on('input:debug', () => {
     state.debugVisible = !state.debugVisible;
   });
 
-  // UI button bindings
-  document.getElementById('btn-start')?.addEventListener('click', () => startSession());
-  document.getElementById('btn-pause')?.addEventListener('click', togglePause);
+  // UI button bindings mapped cleanly to StateManager functions
+  document.getElementById('btn-start')?.addEventListener('click', () =>
+    stateManager.startLevel(state.levelIndex, 'menu-play'),
+  );
+  document.getElementById('btn-level-select')?.addEventListener('click', () =>
+    stateManager.goToLevelSelect('menu-level-select'),
+  );
+  document.getElementById('btn-levels-back')?.addEventListener('click', () =>
+    stateManager.goToMainMenu('levels-back'),
+  );
+  document.getElementById('btn-pause')?.addEventListener('click', () =>
+    stateManager.togglePause(),
+  );
   document.getElementById('btn-mute')?.addEventListener('click', toggleMute);
-  document.getElementById('btn-resume')?.addEventListener('click', togglePause);
-  document.getElementById('btn-restart')?.addEventListener('click', () => startSession(state.levelIndex));
-  document.getElementById('btn-menu')?.addEventListener('click', returnToTitle);
-  document.getElementById('btn-replay')?.addEventListener('click', () => startSession(state.levelIndex));
-  document.getElementById('btn-complete-menu')?.addEventListener('click', returnToTitle);
+  document.getElementById('btn-resume')?.addEventListener('click', () =>
+    stateManager.resume('pause-resume'),
+  );
+  document.getElementById('btn-restart')?.addEventListener('click', () =>
+    stateManager.restartLevel(state.levelIndex, 'pause-restart'),
+  );
+  document.getElementById('btn-pause-levels')?.addEventListener('click', () =>
+    stateManager.goToLevelSelect('pause-level-select'),
+  );
+  document.getElementById('btn-menu')?.addEventListener('click', () =>
+    stateManager.goToMainMenu('pause-menu'),
+  );
   document.getElementById('btn-next-level')?.addEventListener('click', () => {
-    const nextLevel = levelManager.advance();
-    startSession(levelManager.currentIndex);
-    hud.setStatus(`Loaded ${nextLevel.name} (${nextLevel.bpm} BPM).`);
+    const nextIndex = (state.levelIndex + 1) % levelManager.getAllLevels().length;
+    stateManager.startLevel(nextIndex, 'complete-next-level');
   });
+  document.getElementById('btn-replay')?.addEventListener('click', () =>
+    stateManager.restartLevel(state.levelIndex, 'complete-restart'),
+  );
+  document.getElementById('btn-complete-levels')?.addEventListener('click', () =>
+    stateManager.goToLevelSelect('complete-level-select'),
+  );
+  document.getElementById('btn-complete-menu')?.addEventListener('click', () =>
+    stateManager.goToMainMenu('complete-menu'),
+  );
+  document.getElementById('btn-gameover-restart')?.addEventListener('click', () =>
+    stateManager.restartLevel(state.levelIndex, 'gameover-restart'),
+  );
+  document.getElementById('btn-gameover-levels')?.addEventListener('click', () =>
+    stateManager.goToLevelSelect('gameover-level-select'),
+  );
+  document.getElementById('btn-gameover-menu')?.addEventListener('click', () =>
+    stateManager.goToMainMenu('gameover-menu'),
+  );
 
   // Initialize subsystems
   canvasManager.attach();
   input.attach();
   loadLevel(0);
-  hud.setOverlay(state.mode);
+  refreshLevelCards();
+  hud.setOverlay(stateManager.current);
 
   const engine = new GameEngine({
     state,

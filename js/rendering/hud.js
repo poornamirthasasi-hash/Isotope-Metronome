@@ -1,9 +1,11 @@
 /**
  * HUD & Overlay Controller
- * Bridges runtime game state to DOM indicators and modal screen overlays.
+ * Bridges runtime game state to DOM indicators, level cards, summary grids,
+ * and modal overlays for every game state.
  */
 
 import { GAME_STATES } from '../game/config.js';
+import { calculateAccuracy } from '../game/state.js';
 
 export class HudController {
   constructor() {
@@ -11,6 +13,7 @@ export class HudController {
     this.elBpm = document.getElementById('hud-bpm');
     this.elScore = document.getElementById('hud-score');
     this.elBeat = document.getElementById('hud-beat');
+    this.elStability = document.getElementById('hud-stability');
 
     this.elMuteBtn = document.getElementById('btn-mute');
     this.elMuteLabel = document.getElementById('mute-label');
@@ -19,42 +22,70 @@ export class HudController {
     this.elStatusMessage = document.getElementById('status-message');
     this.elStatusState = document.getElementById('status-state');
 
-    this.elLevelSelect = document.getElementById('level-select');
+    this.elLevelGrid = document.getElementById('level-grid');
     this.elCompleteSummary = document.getElementById('complete-summary');
+    this.elCompleteStats = document.getElementById('complete-stats');
+    this.elGameOverSummary = document.getElementById('gameover-summary');
+    this.elGameOverStats = document.getElementById('gameover-stats');
 
     this.overlays = {
-      [GAME_STATES.TITLE]: document.getElementById('overlay-title'),
+      [GAME_STATES.MAIN_MENU]: document.getElementById('overlay-menu'),
+      [GAME_STATES.LEVEL_SELECT]: document.getElementById('overlay-levels'),
       [GAME_STATES.PAUSED]: document.getElementById('overlay-pause'),
       [GAME_STATES.LEVEL_COMPLETE]: document.getElementById('overlay-complete'),
+      [GAME_STATES.GAME_OVER]: document.getElementById('overlay-gameover'),
     };
   }
 
   /**
-   * Populate the starting level dropdown from registered level definitions.
+   * Render interactive level cards inside the Level Selection overlay.
    * @param {import('../levels/levelSchema.js').LevelDefinition[]} levels
+   * @param {number} activeIndex
+   * @param {Record<string, number>} bestScores
+   * @param {(index: number) => void} onSelectLevel
    */
-  populateLevels(levels) {
-    if (!this.elLevelSelect) return;
-    this.elLevelSelect.innerHTML = '';
+  populateLevelCards(levels, activeIndex, bestScores, onSelectLevel) {
+    if (!this.elLevelGrid) return;
+    this.elLevelGrid.innerHTML = '';
+
     levels.forEach((level, index) => {
-      const option = document.createElement('option');
-      option.value = String(index);
-      option.textContent = `${String(index + 1).padStart(2, '0')} — ${level.name} (${level.bpm} BPM)`;
-      this.elLevelSelect.appendChild(option);
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `level-card${index === activeIndex ? ' is-active' : ''}`;
+      card.style.setProperty('--level-accent', level.accentColor || '#59e3c6');
+      card.setAttribute('role', 'listitem');
+
+      const best = bestScores[level.id] ?? 0;
+
+      const code = document.createElement('span');
+      code.className = 'level-card-code';
+      code.textContent = `Phase ${String(index + 1).padStart(2, '0')}`;
+
+      const title = document.createElement('h3');
+      title.className = 'level-card-title';
+      title.textContent = level.name;
+
+      const desc = document.createElement('p');
+      desc.className = 'level-card-desc';
+      desc.textContent = level.description;
+
+      const meta = document.createElement('div');
+      meta.className = 'level-card-meta';
+      meta.innerHTML = `
+        <span>${level.bpm} BPM</span>
+        <span>${level.beatsPerMeasure}/4</span>
+        <span>${level.targetBeats} beats</span>
+        <span>Best ${best}</span>
+      `;
+
+      card.append(code, title, desc, meta);
+      card.addEventListener('click', () => onSelectLevel(index));
+      this.elLevelGrid.appendChild(card);
     });
   }
 
   /**
-   * Return the selected level index from the title screen dropdown.
-   * @returns {number}
-   */
-  getSelectedLevelIndex() {
-    const parsed = Number.parseInt(this.elLevelSelect?.value ?? '0', 10);
-    return Number.isNaN(parsed) ? 0 : parsed;
-  }
-
-  /**
-   * Update numeric HUD indicators and status pill.
+   * Update numeric HUD indicators, stability color cue, and status pill.
    * @param {object} state
    */
   sync(state) {
@@ -70,8 +101,17 @@ export class HudController {
     if (this.elBeat) {
       this.elBeat.textContent = `${state.beatIndex + 1} / ${state.beatsPerMeasure}`;
     }
+    if (this.elStability) {
+      const pct = Math.max(0, Math.round(state.stability));
+      this.elStability.textContent = `${pct}%`;
+      this.elStability.classList.remove('stability-ok', 'stability-warn', 'stability-crit');
+      if (pct <= 25) this.elStability.classList.add('stability-crit');
+      else if (pct <= 60) this.elStability.classList.add('stability-warn');
+      else this.elStability.classList.add('stability-ok');
+    }
     if (this.elStatusState) {
       this.elStatusState.textContent = state.mode;
+      this.elStatusState.dataset.state = state.mode;
     }
     if (this.elPauseBtn) {
       this.elPauseBtn.disabled =
@@ -89,6 +129,7 @@ export class HudController {
 
   /**
    * Show the overlay matching the active game mode and hide all others.
+   * Passing `PLAYING` or `RESTART` hides all modal overlays.
    * @param {string} mode
    */
   setOverlay(mode) {
@@ -106,7 +147,7 @@ export class HudController {
   }
 
   /**
-   * Update footer status text.
+   * Update footer status message text.
    * @param {string} message
    */
   setStatus(message) {
@@ -116,12 +157,59 @@ export class HudController {
   }
 
   /**
-   * Update the completion modal summary text.
-   * @param {string} summary
+   * Populate the Level Complete modal summary and metrics grid.
+   * @param {object} state
    */
-  setCompleteSummary(summary) {
+  renderCompleteSummary(state) {
     if (this.elCompleteSummary) {
-      this.elCompleteSummary.textContent = summary;
+      this.elCompleteSummary.textContent = `"${state.levelName}" stabilized successfully.`;
+    }
+    this._renderStatGrid(this.elCompleteStats, [
+      { label: 'Score', value: String(state.score) },
+      { label: 'Accuracy', value: `${calculateAccuracy(state)}%` },
+      { label: 'Max Combo', value: `${state.maxCombo}x` },
+      { label: 'Stability', value: `${Math.max(0, Math.round(state.stability))}%` },
+    ]);
+  }
+
+  /**
+   * Populate the Game Over modal summary and metrics grid.
+   * @param {object} state
+   */
+  renderGameOverSummary(state) {
+    if (this.elGameOverSummary) {
+      this.elGameOverSummary.textContent =
+        state.gameOverReason || 'Containment stability dropped to zero.';
+    }
+    this._renderStatGrid(this.elGameOverStats, [
+      { label: 'Score', value: String(state.score) },
+      { label: 'Beats', value: `${state.totalBeats} / ${state.targetBeats}` },
+      { label: 'Max Combo', value: `${state.maxCombo}x` },
+      { label: 'Drifts', value: String(state.driftHits) },
+    ]);
+  }
+
+  /**
+   * @param {HTMLElement | null} container
+   * @param {Array<{ label: string, value: string }>} items
+   */
+  _renderStatGrid(container, items) {
+    if (!container) return;
+    container.innerHTML = '';
+    for (const item of items) {
+      const cell = document.createElement('div');
+      cell.className = 'stat-cell';
+
+      const label = document.createElement('span');
+      label.className = 'stat-cell-label';
+      label.textContent = item.label;
+
+      const value = document.createElement('span');
+      value.className = 'stat-cell-value';
+      value.textContent = item.value;
+
+      cell.append(label, value);
+      container.appendChild(cell);
     }
   }
 }

@@ -206,8 +206,21 @@ select {
 }
 
 .overlay-card-compact {
-  width: min(360px, 100%);
+  width: min(370px, 100%);
   padding: 1.85rem 1.75rem;
+}
+
+.overlay-card-wide {
+  width: min(760px, 100%);
+  padding: 2rem 1.85rem;
+}
+
+.overlay-card-alert {
+  border-color: rgba(242, 109, 109, 0.45);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.6),
+    0 0 40px rgba(242, 109, 109, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 .eyebrow {
@@ -217,6 +230,10 @@ select {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--accent-isotope);
+}
+
+.eyebrow-alert {
+  color: var(--accent-alert);
 }
 
 .overlay-title {
@@ -231,6 +248,144 @@ select {
   font-size: 0.92rem;
   line-height: 1.55;
   color: var(--text-secondary);
+}
+
+/* Level Selection Grid & Cards */
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 1.5rem;
+  text-align: left;
+}
+
+.level-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 1.1rem 1.05rem;
+  border: 1px solid var(--border-subtle);
+  border-top: 3px solid var(--level-accent, var(--accent-isotope));
+  border-radius: var(--radius-md);
+  background: rgba(16, 26, 38, 0.88);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    transform var(--transition-fast),
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.level-card:hover,
+.level-card:focus-visible {
+  outline: none;
+  transform: translateY(-2px);
+  border-color: var(--level-accent, var(--accent-isotope));
+  background: rgba(20, 34, 49, 0.95);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+
+.level-card.is-active {
+  box-shadow: 0 0 0 1px var(--level-accent, var(--accent-isotope)), 0 12px 28px rgba(0, 0, 0, 0.4);
+}
+
+.level-card-code {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--level-accent, var(--accent-isotope));
+}
+
+.level-card-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.level-card-desc {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.level-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+/* Summary Stat Grid (Level Complete / Game Over) */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.6rem;
+  margin-bottom: 1.35rem;
+}
+
+.stat-cell {
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: rgba(16, 26, 38, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.stat-cell-label {
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+
+.stat-cell-value {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.stability-ok {
+  color: var(--accent-isotope);
+}
+
+.stability-warn {
+  color: var(--accent-amber);
+}
+
+.stability-crit {
+  color: var(--accent-alert);
+}
+
+.btn-alert {
+  background: var(--accent-alert);
+  color: #1a0707;
+  box-shadow: 0 0 22px rgba(242, 109, 109, 0.28);
+}
+
+.btn-alert:hover {
+  background: #ff8787;
+  box-shadow: 0 0 28px rgba(242, 109, 109, 0.45);
+}
+
+.status-pill[data-state="GAME_OVER"] {
+  color: var(--accent-alert);
+  border-color: rgba(242, 109, 109, 0.45);
+}
+
+.status-pill[data-state="PAUSED"] {
+  color: var(--accent-amber);
+  border-color: rgba(245, 185, 81, 0.45);
 }
 
 /* Controls & Inputs */

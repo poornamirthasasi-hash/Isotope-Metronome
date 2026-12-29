@@ -50,6 +50,11 @@ export class InputHandler {
     if (KEY_BINDINGS.PULSE.includes(code)) {
       event.preventDefault();
       this.events.emit('input:pulse', { source: 'keyboard', code });
+    } else if (code === 'Enter') {
+      event.preventDefault();
+      this.events.emit('input:confirm');
+    } else if (code === 'KeyL') {
+      this.events.emit('input:levels');
     } else if (KEY_BINDINGS.PAUSE.includes(code)) {
       event.preventDefault();
       this.events.emit('input:pause');

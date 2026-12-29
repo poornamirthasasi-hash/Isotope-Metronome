@@ -41,7 +41,10 @@ export class Renderer {
     const metrics = this.canvasManager.getMetrics();
     const { ctx } = this.canvasManager;
     const { cx, cy, arenaRadius } = metrics;
-    const accent = level.accentColor || PALETTE.isotope;
+    const accent =
+      state.mode === GAME_STATES.GAME_OVER
+        ? PALETTE.alert
+        : level.accentColor || PALETTE.isotope;
 
     this.canvasManager.clear(PALETTE.background);
 
@@ -225,10 +228,11 @@ export class Renderer {
       `FPS: ${state.fps}`,
       `CANVAS: ${metrics.width}x${metrics.height} @ ${metrics.dpr}x`,
       `SCALE: ${metrics.scale.toFixed(2)} | RADIUS: ${metrics.arenaRadius.toFixed(0)}px`,
-      `STATE: ${state.mode}`,
+      `STATE: ${state.mode} (prev: ${state.previousMode ?? 'none'})`,
+      `TRANSITIONS: ${state.transitionCount} (${state.lastTransitionReason})`,
       `LEVEL: ${level.id} (${level.bpm} BPM, ${level.beatsPerMeasure}/4)`,
       `BEAT: ${state.totalBeats}/${state.targetBeats} (phase ${beatPhase.toFixed(2)})`,
-      `COMBO: ${state.combo}`,
+      `STABILITY: ${Math.round(state.stability)}% | COMBO: ${state.combo}`,
     ];
 
     const panelW = 310;

@@ -1,21 +1,27 @@
 /**
  * Central Game State
- * Holds serializable runtime data for the active session.
+ * Holds organized runtime state variables for lifecycle, level timing,
+ * player performance, stability, persistent best scores, and developer flags.
  */
 
-import { GAME_STATES, TIMING } from './config.js';
+import { GAME_STATES, STABILITY, TIMING } from './config.js';
 
 /**
- * Create a fresh initial state object.
+ * Create a fresh initial runtime state object.
  * @returns {object}
  */
 export function createInitialState() {
   return {
-    mode: GAME_STATES.TITLE,
+    // --- Lifecycle & Transition Tracking ---
+    mode: GAME_STATES.MAIN_MENU,
+    previousMode: null,
+    transitionCount: 0,
+    lastTransitionReason: 'init',
+    stateEnteredAt: 0,
     elapsedTime: 0,
     sessionTime: 0,
 
-    // Level & metronome progression
+    // --- Active Level & Metronome Clock ---
     levelIndex: 0,
     levelId: 'phase-01',
     levelName: 'Baseline Decay',
@@ -27,25 +33,39 @@ export function createInitialState() {
     totalBeats: 0,
     targetBeats: 16,
 
-    // Player feedback & scoring placeholders
+    // --- Player Score, Combo & Accuracy ---
     score: 0,
     combo: 0,
+    maxCombo: 0,
+    perfectHits: 0,
+    goodHits: 0,
+    driftHits: 0,
     lastJudgement: '',
     lastJudgementTime: -1,
 
-    // Audio & developer flags
+    // --- Containment Integrity / Game Over State ---
+    stability: STABILITY.MAX,
+    maxStability: STABILITY.MAX,
+    gameOverReason: '',
+
+    // --- Session Progress ---
+    /** @type {Record<string, number>} Best score keyed by levelId */
+    bestScores: {},
+
+    // --- Audio & Developer Flags ---
     muted: false,
     debugVisible: false,
 
-    // Performance telemetry
+    // --- Performance Telemetry ---
     fps: 0,
   };
 }
 
 /**
- * Apply level settings onto the state object and reset session counters.
+ * Apply level configuration to state and reset all per-attempt gameplay variables.
+ * Preserves persistent fields such as `bestScores`, `muted`, `debugVisible`, and `elapsedTime`.
  * @param {object} state
- * @param {object} level
+ * @param {import('../levels/levelSchema.js').LevelDefinition} level
  */
 export function applyLevelToState(state, level) {
   state.levelId = level.id;
@@ -55,12 +75,40 @@ export function applyLevelToState(state, level) {
   state.beatDuration = 60 / level.bpm;
   state.targetBeats = level.targetBeats;
 
+  resetSessionMetrics(state);
+}
+
+/**
+ * Reset all per-attempt counters, timing clocks, stability, and judgement feedback.
+ * @param {object} state
+ */
+export function resetSessionMetrics(state) {
   state.sessionTime = 0;
   state.beatAccumulator = 0;
   state.beatIndex = 0;
   state.totalBeats = 0;
+
   state.score = 0;
   state.combo = 0;
+  state.maxCombo = 0;
+  state.perfectHits = 0;
+  state.goodHits = 0;
+  state.driftHits = 0;
   state.lastJudgement = '';
   state.lastJudgementTime = -1;
+
+  state.stability = state.maxStability;
+  state.gameOverReason = '';
+}
+
+/**
+ * Compute session accuracy percentage (0–100) from recorded judgements.
+ * @param {object} state
+ * @returns {number}
+ */
+export function calculateAccuracy(state) {
+  const totalJudged = state.perfectHits + state.goodHits + state.driftHits;
+  if (totalJudged === 0) return 100;
+  const weighted = state.perfectHits * 1 + state.goodHits * 0.6;
+  return Math.round((weighted / totalJudged) * 100);
 }
