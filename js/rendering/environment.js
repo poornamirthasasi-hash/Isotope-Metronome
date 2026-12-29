@@ -82,7 +82,7 @@ export class CyclotronEnvironment {
    * @param {number} options.orbitCount Number of decorative orbital guides
    * @param {boolean} options.isPlaying Whether the session is actively running
    */
-  render(ctx, metrics, { accent, elapsedTime, beatPhase, orbitCount = 2, isPlaying = false }) {
+  render(ctx, metrics, { accent, secondaryAccent = null, changingTrails = false, elapsedTime, beatPhase, orbitCount = 2, isPlaying = false }) {
     const { width, height, cx, cy, arenaRadius, dpr } = metrics;
     const pulse = Math.pow(1 - beatPhase, 3.2);
 
@@ -106,8 +106,14 @@ export class CyclotronEnvironment {
     // 6. Multi-layered glowing containment rings & counter-rotating plasma arcs
     this._drawContainmentRings(ctx, cx, cy, arenaRadius, elapsedTime, accent, pulse, orbitCount);
 
-    // 7. Charged plasma stream particles with comet trails
-    this._drawBeamParticles(ctx, cx, cy, arenaRadius, accent, pulse);
+    // 7. Charged plasma stream particles with decaying trails
+    const trailAccent =
+      changingTrails && secondaryAccent
+        ? Math.sin(elapsedTime * 0.9) >= 0
+          ? accent
+          : secondaryAccent
+        : accent;
+    this._drawBeamParticles(ctx, cx, cy, arenaRadius, trailAccent, pulse);
 
     // 8. Ambient floating ionized dust motes
     this._drawDustMotes(ctx, width, height, cx, cy, arenaRadius, elapsedTime, accent);

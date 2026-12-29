@@ -73,6 +73,8 @@ export class Renderer {
     // 1. Futuristic cyclotron laboratory chamber & glowing containment rings
     this.environment.render(ctx, metrics, {
       accent,
+      secondaryAccent: level.secondaryColor || null,
+      changingTrails: Boolean(level.changingTrails),
       elapsedTime: state.elapsedTime,
       beatPhase,
       orbitCount: level.orbitCount || 2,
