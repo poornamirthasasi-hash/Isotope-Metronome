@@ -67,7 +67,7 @@ function bootstrap() {
           effects.clear();
           hud.setOverlay(GAME_STATES.MAIN_MENU);
           hud.sync(state);
-          hud.setStatus('Main Menu — press Play or open Level Selection.');
+          hud.setStatus('Main Menu — press Start Game or open Level Selection.');
         },
       },
       [GAME_STATES.LEVEL_SELECT]: {
@@ -151,6 +151,7 @@ function bootstrap() {
     audio.unlock();
 
     if (stateManager.current === GAME_STATES.MAIN_MENU) {
+      if (hud.hasOpenMenuPanel()) return;
       stateManager.startLevel(state.levelIndex, 'pulse-start');
       return;
     }
@@ -243,6 +244,10 @@ function bootstrap() {
 
   events.on('input:confirm', () => {
     if (stateManager.current === GAME_STATES.MAIN_MENU) {
+      if (hud.hasOpenMenuPanel()) {
+        hud.closeMenuPanel();
+        return;
+      }
       stateManager.startLevel(state.levelIndex, 'enter-start');
     } else if (stateManager.current === GAME_STATES.LEVEL_COMPLETE) {
       const nextIndex = (state.levelIndex + 1) % levelManager.getAllLevels().length;
@@ -264,6 +269,10 @@ function bootstrap() {
   });
 
   events.on('input:pause', () => {
+    if (hud.closeMenuPanel()) {
+      hud.setStatus('Main Menu — press Start Game or open Level Selection.');
+      return;
+    }
     if (stateManager.current === GAME_STATES.LEVEL_SELECT) {
       stateManager.goToMainMenu('esc-from-levels');
     } else {
@@ -295,6 +304,28 @@ function bootstrap() {
   document.getElementById('btn-level-select')?.addEventListener('click', () =>
     stateManager.goToLevelSelect('menu-level-select'),
   );
+  document.getElementById('btn-instructions')?.addEventListener('click', () => {
+    hud.openMenuPanel('instructions');
+    hud.setStatus('Instructions — press Esc or Back to Menu to close.');
+  });
+  document.getElementById('btn-controls')?.addEventListener('click', () => {
+    hud.openMenuPanel('controls');
+    hud.setStatus('Controls — press Esc or Back to Menu to close.');
+  });
+  document.getElementById('btn-close-instructions')?.addEventListener('click', () => {
+    hud.closeMenuPanel();
+    hud.setStatus('Main Menu — press Start Game or open Level Selection.');
+  });
+  document.getElementById('btn-close-controls')?.addEventListener('click', () => {
+    hud.closeMenuPanel();
+    hud.setStatus('Main Menu — press Start Game or open Level Selection.');
+  });
+  document.getElementById('panel-instructions')?.addEventListener('click', (event) => {
+    if (event.target?.id === 'panel-instructions') hud.closeMenuPanel();
+  });
+  document.getElementById('panel-controls')?.addEventListener('click', (event) => {
+    if (event.target?.id === 'panel-controls') hud.closeMenuPanel();
+  });
   document.getElementById('btn-levels-back')?.addEventListener('click', () =>
     stateManager.goToMainMenu('levels-back'),
   );

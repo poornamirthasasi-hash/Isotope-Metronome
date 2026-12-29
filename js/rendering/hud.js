@@ -28,6 +28,12 @@ export class HudController {
     this.elGameOverSummary = document.getElementById('gameover-summary');
     this.elGameOverStats = document.getElementById('gameover-stats');
 
+    this.menuSubPanels = {
+      instructions: document.getElementById('panel-instructions'),
+      controls: document.getElementById('panel-controls'),
+    };
+    this.activeSubPanel = null;
+
     this.overlays = {
       [GAME_STATES.MAIN_MENU]: document.getElementById('overlay-menu'),
       [GAME_STATES.LEVEL_SELECT]: document.getElementById('overlay-levels'),
@@ -133,6 +139,9 @@ export class HudController {
    * @param {string} mode
    */
   setOverlay(mode) {
+    if (mode !== GAME_STATES.MAIN_MENU) {
+      this.closeMenuPanel();
+    }
     Object.entries(this.overlays).forEach(([key, element]) => {
       if (!element) return;
       const shouldShow = key === mode;
@@ -144,6 +153,42 @@ export class HudController {
         element.hidden = true;
       }
     });
+  }
+
+  /**
+   * Open a Main Menu informational sub-panel ('instructions' | 'controls').
+   * @param {'instructions' | 'controls'} panelKey
+   */
+  openMenuPanel(panelKey) {
+    this.closeMenuPanel();
+    const panel = this.menuSubPanels[panelKey];
+    if (!panel) return;
+    this.activeSubPanel = panelKey;
+    panel.hidden = false;
+    requestAnimationFrame(() => panel.classList.add('is-visible'));
+  }
+
+  /**
+   * Close any currently open Main Menu sub-panel.
+   * @returns {boolean} True if a panel was open and closed
+   */
+  closeMenuPanel() {
+    if (!this.activeSubPanel) return false;
+    Object.values(this.menuSubPanels).forEach((panel) => {
+      if (!panel) return;
+      panel.classList.remove('is-visible');
+      panel.hidden = true;
+    });
+    this.activeSubPanel = null;
+    return true;
+  }
+
+  /**
+   * Check whether a Main Menu sub-panel is currently open.
+   * @returns {boolean}
+   */
+  hasOpenMenuPanel() {
+    return this.activeSubPanel !== null;
   }
 
   /**

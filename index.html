@@ -57,27 +57,157 @@
       </canvas>
 
       <!-- Main Menu Overlay -->
-      <section id="overlay-menu" class="overlay is-visible" role="dialog" aria-labelledby="menu-heading">
-        <div class="overlay-card">
-          <p class="eyebrow">G1367 // Cyclotron Timing Chamber</p>
-          <h1 id="menu-heading" class="overlay-title">Isotope Metronome</h1>
-          <p class="overlay-subtitle">
-            Stabilize the containment rings by pulsing in sync with the cyclotron beat. Four off-beat drifts risk a containment breach.
-          </p>
-
-          <div class="overlay-actions overlay-actions-stack">
-            <button id="btn-start" class="btn btn-primary" type="button">Play</button>
-            <button id="btn-level-select" class="btn btn-secondary" type="button">Level Selection</button>
+      <section id="overlay-menu" class="overlay overlay-menu is-visible" role="dialog" aria-labelledby="menu-heading">
+        <div class="menu-shell">
+          <!-- Precision Lab Telemetry Header -->
+          <div class="menu-telemetry" aria-hidden="true">
+            <span class="telemetry-dot"></span>
+            <span class="telemetry-text">G1367 // CYCLOTRON LABORATORY // ONLINE</span>
           </div>
 
-          <p class="control-hints">
-            <span><kbd>Space</kbd> / <kbd>Click</kbd> Pulse</span>
-            <span><kbd>L</kbd> Levels</span>
-            <span><kbd>Esc</kbd> Pause</span>
-            <span><kbd>R</kbd> Restart</span>
-            <span><kbd>M</kbd> Audio</span>
-            <span><kbd>D</kbd> Debug</span>
+          <!-- Hero Title Block -->
+          <header class="menu-hero">
+            <h1 id="menu-heading" class="hero-title">
+              <span class="hero-title-top">ISOTOPE</span>
+              <span class="hero-title-main">METRONOME</span>
+            </h1>
+            <div class="hero-divider" aria-hidden="true">
+              <span class="hero-divider-pulse"></span>
+            </div>
+            <p class="hero-subtitle">
+              Synchronize magnetic containment pulses with the cyclotron resonance cycle.
+            </p>
+          </header>
+
+          <!-- Primary Menu Actions -->
+          <nav class="menu-actions" aria-label="Main menu">
+            <button id="btn-start" class="btn btn-primary btn-menu btn-menu-primary" type="button">
+              <span class="btn-label">Start Game</span>
+              <span class="btn-meta" aria-hidden="true">&#9654;</span>
+            </button>
+            <button id="btn-level-select" class="btn btn-secondary btn-menu" type="button">
+              <span class="btn-label">Level Selection</span>
+              <span class="btn-meta">03 PHASES</span>
+            </button>
+            <div class="menu-actions-row">
+              <button id="btn-instructions" class="btn btn-secondary btn-menu btn-menu-half" type="button">
+                <span class="btn-label">Instructions</span>
+                <span class="btn-meta">GUIDE</span>
+              </button>
+              <button id="btn-controls" class="btn btn-secondary btn-menu btn-menu-half" type="button">
+                <span class="btn-label">Controls</span>
+                <span class="btn-meta">KEYS</span>
+              </button>
+            </div>
+          </nav>
+
+          <!-- Subtle Footer Lab Spec Strip -->
+          <p class="menu-spec" aria-hidden="true">
+            <span>UNIT: CYC-07</span>
+            <span>MODE: HARMONIC SYNC</span>
+            <span>PRESS <kbd>SPACE</kbd> OR <kbd>ENTER</kbd></span>
           </p>
+        </div>
+
+        <!-- Instructions Sub-Panel -->
+        <div id="panel-instructions" class="menu-subpanel" role="dialog" aria-modal="true" aria-labelledby="instructions-heading" hidden>
+          <div class="overlay-card overlay-card-panel">
+            <span class="card-corner card-corner-tl" aria-hidden="true"></span>
+            <span class="card-corner card-corner-tr" aria-hidden="true"></span>
+            <span class="card-corner card-corner-bl" aria-hidden="true"></span>
+            <span class="card-corner card-corner-br" aria-hidden="true"></span>
+
+            <p class="eyebrow">Lab Briefing // Protocol</p>
+            <h2 id="instructions-heading" class="overlay-title">Instructions</h2>
+            <p class="overlay-subtitle">
+              Keep the isotope core stable until the cyclotron completes all target beats.
+            </p>
+
+            <ul class="instruction-list">
+              <li>
+                <span class="step-index">01</span>
+                <div>
+                  <strong>Watch &amp; Listen</strong>
+                  <p>Track the sweeping beam and audio tick around the glowing containment dial.</p>
+                </div>
+              </li>
+              <li>
+                <span class="step-index">02</span>
+                <div>
+                  <strong>Pulse On Beat</strong>
+                  <p>Trigger a pulse as the beam crosses each calibrated beat marker.</p>
+                </div>
+              </li>
+              <li>
+                <span class="step-index">03</span>
+                <div>
+                  <strong>Maintain Stability</strong>
+                  <p>On-beat hits recharge containment; repeated drifts trigger a breach (Game Over).</p>
+                </div>
+              </li>
+            </ul>
+
+            <div class="timing-legend" aria-label="Timing judgement windows">
+              <span class="legend-chip legend-perfect">PERFECT +100 / +6%</span>
+              <span class="legend-chip legend-good">GOOD +50 / +2%</span>
+              <span class="legend-chip legend-drift">DRIFT 0 / -25%</span>
+            </div>
+
+            <div class="overlay-actions">
+              <button id="btn-close-instructions" class="btn btn-primary btn-menu-close" type="button">Back to Menu</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Controls Sub-Panel -->
+        <div id="panel-controls" class="menu-subpanel" role="dialog" aria-modal="true" aria-labelledby="controls-heading" hidden>
+          <div class="overlay-card overlay-card-panel">
+            <span class="card-corner card-corner-tl" aria-hidden="true"></span>
+            <span class="card-corner card-corner-tr" aria-hidden="true"></span>
+            <span class="card-corner card-corner-bl" aria-hidden="true"></span>
+            <span class="card-corner card-corner-br" aria-hidden="true"></span>
+
+            <p class="eyebrow">Input Matrix // Keybindings</p>
+            <h2 id="controls-heading" class="overlay-title">Controls</h2>
+            <p class="overlay-subtitle">
+              Use keyboard or mouse/touch to synchronize with the cyclotron.
+            </p>
+
+            <div class="controls-grid" role="list">
+              <div class="control-row" role="listitem">
+                <span class="control-action">Trigger Pulse</span>
+                <span class="control-keys"><kbd>Space</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>Click</kbd></span>
+              </div>
+              <div class="control-row" role="listitem">
+                <span class="control-action">Start / Advance</span>
+                <span class="control-keys"><kbd>Enter</kbd></span>
+              </div>
+              <div class="control-row" role="listitem">
+                <span class="control-action">Level Selection</span>
+                <span class="control-keys"><kbd>L</kbd></span>
+              </div>
+              <div class="control-row" role="listitem">
+                <span class="control-action">Pause / Resume</span>
+                <span class="control-keys"><kbd>Esc</kbd> <kbd>P</kbd></span>
+              </div>
+              <div class="control-row" role="listitem">
+                <span class="control-action">Restart Level</span>
+                <span class="control-keys"><kbd>R</kbd></span>
+              </div>
+              <div class="control-row" role="listitem">
+                <span class="control-action">Toggle Audio</span>
+                <span class="control-keys"><kbd>M</kbd></span>
+              </div>
+              <div class="control-row" role="listitem">
+                <span class="control-action">Debug Telemetry</span>
+                <span class="control-keys"><kbd>D</kbd></span>
+              </div>
+            </div>
+
+            <div class="overlay-actions">
+              <button id="btn-close-controls" class="btn btn-primary btn-menu-close" type="button">Back to Menu</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -148,7 +278,7 @@
 
     <!-- Footer Status Strip -->
     <footer class="status-footer">
-      <span id="status-message">Ready — select Play or open Level Selection.</span>
+      <span id="status-message">Main Menu — press Start Game or open Level Selection.</span>
       <span id="status-state" class="status-pill">MAIN_MENU</span>
     </footer>
   </div>
